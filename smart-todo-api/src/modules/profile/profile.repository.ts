@@ -6,6 +6,7 @@ export interface UserProfileData {
   name: string;
   lastName: string;
   email: string;
+  isEmailVerified: boolean;
   lastLoginAt: Date;
   createdAt: Date;
   updatedAt: Date;
@@ -23,6 +24,7 @@ export class ProfileRepository {
         name: true,
         lastName: true,
         email: true,
+        isEmailVerified: true,
         lastLoginAt: true,
         createdAt: true,
         updatedAt: true,
@@ -42,6 +44,7 @@ export class ProfileRepository {
         name: true,
         lastName: true,
         email: true,
+        isEmailVerified: true,
         lastLoginAt: true,
         createdAt: true,
         updatedAt: true,

@@ -271,5 +271,33 @@ describe('AppStore', () => {
       expect(store.accessToken()).toBeNull();
       expect(store.isAuthenticated()).toBe(false);
     });
+
+    it('should compute isEmailVerified correctly based on profile', () => {
+      // Guest / null profile defaults to true
+      expect(store.isEmailVerified()).toBe(true);
+
+      // Unverified profile
+      dispatcher.dispatch(
+        profileSynced({
+          profile: { ...mockProfile, isEmailVerified: false },
+        }),
+      );
+      expect(store.isEmailVerified()).toBe(false);
+
+      // Verified profile
+      dispatcher.dispatch(
+        profileSynced({
+          profile: { ...mockProfile, isEmailVerified: true },
+        }),
+      );
+      expect(store.isEmailVerified()).toBe(true);
+    });
+
+    it('should dismiss verification banner', () => {
+      expect(store.isVerificationBannerDismissed()).toBe(false);
+
+      store.dismissVerificationBanner();
+      expect(store.isVerificationBannerDismissed()).toBe(true);
+    });
   });
 });

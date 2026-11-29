@@ -5,10 +5,11 @@ import { Dispatcher } from '@ngrx/signals/events';
 import { HlmSheetImports } from '@ui';
 import { Header } from '../header/header';
 import { Sidebar } from '../sidebar/sidebar';
+import { UnverifiedEmailBannerComponent } from '../unverified-email-banner/unverified-email-banner';
 
 @Component({
   selector: 'app-main',
-  imports: [Header, Sidebar, RouterOutlet, HlmSheetImports],
+  imports: [Header, Sidebar, UnverifiedEmailBannerComponent, RouterOutlet, HlmSheetImports],
   styleUrl: './main.scss',
   templateUrl: './main.html',
 })

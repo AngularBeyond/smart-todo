@@ -43,6 +43,7 @@ export interface AppState {
   accessToken: string | null;
   theme: ThemeMode;
   isMobileSidebarOpen: boolean;
+  isVerificationBannerDismissed: boolean;
 }
 
 export const initialAppState: AppState = {
@@ -51,6 +52,7 @@ export const initialAppState: AppState = {
   accessToken: null,
   theme: 'light',
   isMobileSidebarOpen: false,
+  isVerificationBannerDismissed: false,
 };
 
 /**
@@ -74,6 +76,10 @@ export const AppStore = signalStore(
       return `${first}${last}` || p.email.charAt(0).toUpperCase();
     }),
     isReady: computed(() => isAuthenticated() && profile() !== null),
+    isEmailVerified: computed(() => {
+      const p = profile();
+      return p ? (p.isEmailVerified ?? false) : true;
+    }),
   })),
   withEventHandlers(
     (
@@ -213,6 +219,9 @@ export const AppStore = signalStore(
         },
         setMobileSidebarOpen(isOpen: boolean): void {
           dispatcher.dispatch(setMobileSidebarOpen({ isOpen }));
+        },
+        dismissVerificationBanner(): void {
+          patchState(store, { isVerificationBannerDismissed: true });
         },
         clear(): void {
           patchState(store, initialAppState, setIdle());
