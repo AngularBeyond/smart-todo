@@ -34,6 +34,20 @@ export const routes: Routes = [
     pathMatch: 'full',
   },
   {
+    path: 'verify-email',
+    loadComponent: () =>
+      import('@layout').then((m) => m.FullScreenLayout),
+    children: [
+      {
+        path: '',
+        loadComponent: () =>
+          import('./features/auth/verify-email/pages/verify-email-page/verify-email-page').then(
+            (m) => m.VerifyEmailPageComponent,
+          ),
+      },
+    ],
+  },
+  {
     path: '',
     canActivate: [authGuard],
     loadComponent: () =>

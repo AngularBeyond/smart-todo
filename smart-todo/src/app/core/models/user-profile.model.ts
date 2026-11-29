@@ -3,6 +3,7 @@ export interface UserProfile {
   name: string;
   lastName: string;
   email: string;
+  isEmailVerified?: boolean;
   lastLoginAt?: string | null;
   createdAt?: string;
   updatedAt?: string;
