@@ -5,12 +5,16 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { AuthService } from './auth.service.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { EmailService } from '../email/email.service.js';
+import { VerificationTokenRepository } from './verification-token.repository.js';
 
 describe('AuthService', () => {
   let service: AuthService;
   let prismaMock: any;
   let jwtMock: any;
   let configMock: any;
+  let emailServiceMock: any;
+  let verificationTokenRepoMock: any;
 
   beforeEach(async () => {
     prismaMock = {
@@ -25,7 +29,22 @@ describe('AuthService', () => {
     };
 
     configMock = {
-      get: vi.fn().mockReturnValue('development'),
+      get: vi.fn().mockImplementation((key: string) => {
+        if (key === 'FRONTEND_URL') return 'http://localhost:4200';
+        return 'development';
+      }),
+    };
+
+    emailServiceMock = {
+      sendVerificationEmail: vi.fn().mockResolvedValue({ success: true, messageId: 'msg-1' }),
+    };
+
+    verificationTokenRepoMock = {
+      createToken: vi.fn(),
+      findValidToken: vi.fn(),
+      deleteTokensByUserId: vi.fn(),
+      deleteTokenById: vi.fn(),
+      verifyUserEmail: vi.fn(),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -34,6 +53,8 @@ describe('AuthService', () => {
         { provide: PrismaService, useValue: prismaMock },
         { provide: JwtService, useValue: jwtMock },
         { provide: ConfigService, useValue: configMock },
+        { provide: EmailService, useValue: emailServiceMock },
+        { provide: VerificationTokenRepository, useValue: verificationTokenRepoMock },
       ],
     }).compile();
 
@@ -63,7 +84,7 @@ describe('AuthService', () => {
     expect(prismaMock.$transaction).not.toHaveBeenCalled();
   });
 
-  it('should register a new user and return tokens & user profile', async () => {
+  it('should register a new user, create verification token, send verification email and return tokens', async () => {
     prismaMock.user.findUnique.mockResolvedValue(null);
 
     const mockUser = {
@@ -71,7 +92,10 @@ describe('AuthService', () => {
       name: 'Jane',
       lastName: 'Doe',
       email: 'jane@example.com',
+      isEmailVerified: false,
     };
+
+    const tokenCreateSpy = vi.fn().mockResolvedValue({ id: 'evt-1' });
 
     prismaMock.$transaction.mockImplementation(async (callback: any) => {
       const txMock = {
@@ -79,6 +103,7 @@ describe('AuthService', () => {
         todoList: { create: vi.fn().mockResolvedValue({ id: 'list-1', name: 'My Tasks' }) },
         todoItem: { createMany: vi.fn().mockResolvedValue({ count: 5 }) },
         refreshToken: { create: vi.fn().mockResolvedValue({ id: 'rt-1' }) },
+        emailVerificationToken: { create: tokenCreateSpy },
       };
       return callback(txMock);
     });
@@ -97,7 +122,26 @@ describe('AuthService', () => {
     );
 
     expect(result.accessToken).toBe('mock-access-token');
-    expect(result.user).toEqual(mockUser);
+    expect(result.user).toEqual({
+      id: 'new-user-id',
+      name: 'Jane',
+      lastName: 'Doe',
+      email: 'jane@example.com',
+      isEmailVerified: false,
+    });
+    expect(tokenCreateSpy).toHaveBeenCalledWith({
+      data: {
+        userId: 'new-user-id',
+        tokenHash: expect.any(String),
+        expiresAt: expect.any(Date),
+      },
+    });
+    expect(emailServiceMock.sendVerificationEmail).toHaveBeenCalledWith(
+      'jane@example.com',
+      'Jane',
+      expect.stringMatching(/^http:\/\/localhost:4200\/verify-email\?token=[a-f0-9]{64}$/),
+      24,
+    );
     expect(cookieSpy).toHaveBeenCalledWith(
       'refresh_token',
       expect.any(String),
@@ -106,6 +150,46 @@ describe('AuthService', () => {
         path: '/api/v1/auth',
       }),
     );
+  });
+
+  it('should register successfully even if verification email sending fails', async () => {
+    prismaMock.user.findUnique.mockResolvedValue(null);
+
+    const mockUser = {
+      id: 'new-user-id-2',
+      name: 'Bob',
+      lastName: 'Smith',
+      email: 'bob@example.com',
+      isEmailVerified: false,
+    };
+
+    prismaMock.$transaction.mockImplementation(async (callback: any) => {
+      const txMock = {
+        user: { create: vi.fn().mockResolvedValue(mockUser) },
+        todoList: { create: vi.fn().mockResolvedValue({ id: 'list-2', name: 'My Tasks' }) },
+        todoItem: { createMany: vi.fn().mockResolvedValue({ count: 5 }) },
+        refreshToken: { create: vi.fn().mockResolvedValue({ id: 'rt-2' }) },
+        emailVerificationToken: { create: vi.fn().mockResolvedValue({ id: 'evt-2' }) },
+      };
+      return callback(txMock);
+    });
+
+    emailServiceMock.sendVerificationEmail.mockRejectedValue(new Error('SES Connection Timeout'));
+
+    const resMock: any = { cookie: vi.fn() };
+
+    const result = await service.register(
+      {
+        name: 'Bob',
+        lastName: 'Smith',
+        email: 'bob@example.com',
+        password: 'password123',
+      },
+      resMock,
+    );
+
+    expect(result.accessToken).toBe('mock-access-token');
+    expect(result.user.id).toBe('new-user-id-2');
   });
 
   describe('login', () => {

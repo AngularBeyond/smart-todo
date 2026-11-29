@@ -1,4 +1,10 @@
-import { BadRequestException, ConflictException, Injectable, UnauthorizedException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  Logger,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import * as argon2 from '@node-rs/argon2';
@@ -8,12 +14,15 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 import { RegisterDto } from './dto/register.dto.js';
 import { LoginDto } from './dto/login.dto.js';
 import { ChangePasswordDto } from './dto/change-password.dto.js';
+import { EmailService } from '../email/email.service.js';
+import { VerificationTokenRepository } from './verification-token.repository.js';
 
 export interface UserResponse {
   id: string;
   name: string;
   lastName: string;
   email: string;
+  isEmailVerified: boolean;
 }
 
 export interface AuthResult {
@@ -27,10 +36,14 @@ export interface RefreshResult {
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
+    private readonly emailService: EmailService,
+    private readonly verificationTokenRepo: VerificationTokenRepository,
   ) {}
 
   async register(dto: RegisterDto, res: Response): Promise<AuthResult> {
@@ -46,6 +59,10 @@ export class AuthService {
     const rawRefreshToken = randomBytes(40).toString('hex');
     const tokenHash = createHash('sha256').update(rawRefreshToken).digest('hex');
     const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000); // 7 days
+
+    const rawVerificationToken = randomBytes(32).toString('hex');
+    const verificationTokenHash = createHash('sha256').update(rawVerificationToken).digest('hex');
+    const verificationExpiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24 hours
 
     const user = await this.prisma.$transaction(async (tx) => {
       const newUser = await tx.user.create({
@@ -115,10 +132,37 @@ export class AuthService {
         },
       });
 
+      await tx.emailVerificationToken.create({
+        data: {
+          userId: newUser.id,
+          tokenHash: verificationTokenHash,
+          expiresAt: verificationExpiresAt,
+        },
+      });
+
       return newUser;
     });
 
     this.setRefreshTokenCookie(res, rawRefreshToken);
+
+    // Build verification URL and dispatch email asynchronously
+    const frontendUrls = this.configService.get<string>('FRONTEND_URL') || 'http://localhost:4200';
+    const primaryFrontendUrl = frontendUrls.split(',')[0].trim().replace(/\/+$/, '');
+    const verifyUrl = `${primaryFrontendUrl}/verify-email?token=${rawVerificationToken}`;
+
+    try {
+      await this.emailService.sendVerificationEmail(
+        user.email,
+        user.name,
+        verifyUrl,
+        24,
+      );
+    } catch (emailError) {
+      this.logger.error(
+        `Failed to dispatch registration verification email to ${user.email}: ${(emailError as Error).message}`,
+        (emailError as Error).stack,
+      );
+    }
 
     const payload = { sub: user.id, email: user.email };
     const accessToken = await this.jwtService.signAsync(payload);
@@ -130,6 +174,7 @@ export class AuthService {
         name: user.name,
         lastName: user.lastName,
         email: user.email,
+        isEmailVerified: false,
       },
     };
   }
@@ -179,6 +224,7 @@ export class AuthService {
         name: user.name,
         lastName: user.lastName,
         email: user.email,
+        isEmailVerified: user.isEmailVerified,
       },
     };
   }
