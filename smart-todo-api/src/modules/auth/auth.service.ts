@@ -14,6 +14,8 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 import { RegisterDto } from './dto/register.dto.js';
 import { LoginDto } from './dto/login.dto.js';
 import { ChangePasswordDto } from './dto/change-password.dto.js';
+import { VerifyEmailDto } from './dto/verify-email.dto.js';
+import { ResendVerificationDto } from './dto/resend-verification.dto.js';
 import { EmailService } from '../email/email.service.js';
 import { VerificationTokenRepository } from './verification-token.repository.js';
 
@@ -339,6 +341,78 @@ export class AuthService {
 
     this.clearRefreshTokenCookie(res);
     return { success: true };
+  }
+
+  async verifyEmail(dto: VerifyEmailDto): Promise<{ message: string }> {
+    const rawToken = dto.token.trim();
+    if (!rawToken) {
+      throw new BadRequestException('Verification token is required.');
+    }
+
+    const tokenHash = createHash('sha256').update(rawToken).digest('hex');
+    const tokenRecord = await this.verificationTokenRepo.findValidToken(tokenHash);
+
+    if (!tokenRecord) {
+      throw new BadRequestException('Invalid or expired verification token.');
+    }
+
+    if (tokenRecord.user.isEmailVerified) {
+      await this.verificationTokenRepo.deleteTokenById(tokenRecord.id);
+      return { message: 'Email verified successfully.' };
+    }
+
+    await this.verificationTokenRepo.verifyUserEmail(tokenRecord.userId, tokenRecord.id);
+    return { message: 'Email verified successfully.' };
+  }
+
+  async resendVerification(dto: ResendVerificationDto): Promise<{ message: string }> {
+    const email = dto.email.toLowerCase().trim();
+    const user = await this.prisma.user.findUnique({
+      where: { email },
+    });
+
+    const successMessage =
+      'If an unverified account exists with that email, a new verification link has been sent.';
+
+    // Defend against account enumeration: return success even if user not found or already verified
+    if (!user || user.isEmailVerified) {
+      return { message: successMessage };
+    }
+
+    // Delete existing tokens for this user
+    await this.verificationTokenRepo.deleteTokensByUserId(user.id);
+
+    // Generate new secure 32-byte token and hash
+    const rawVerificationToken = randomBytes(32).toString('hex');
+    const verificationTokenHash = createHash('sha256').update(rawVerificationToken).digest('hex');
+    const verificationExpiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24 hours
+
+    await this.verificationTokenRepo.createToken(
+      user.id,
+      verificationTokenHash,
+      verificationExpiresAt,
+    );
+
+    // Build URL and send verification email
+    const frontendUrls = this.configService.get<string>('FRONTEND_URL') || 'http://localhost:4200';
+    const primaryFrontendUrl = frontendUrls.split(',')[0].trim().replace(/\/+$/, '');
+    const verifyUrl = `${primaryFrontendUrl}/verify-email?token=${rawVerificationToken}`;
+
+    try {
+      await this.emailService.sendVerificationEmail(
+        user.email,
+        user.name,
+        verifyUrl,
+        24,
+      );
+    } catch (emailError) {
+      this.logger.error(
+        `Failed to resend verification email to ${user.email}: ${(emailError as Error).message}`,
+        (emailError as Error).stack,
+      );
+    }
+
+    return { message: successMessage };
   }
 
   private setRefreshTokenCookie(res: Response, rawRefreshToken: string): void {

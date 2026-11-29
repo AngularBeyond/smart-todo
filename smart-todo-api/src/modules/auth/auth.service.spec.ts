@@ -338,6 +338,138 @@ describe('AuthService', () => {
       expect(prismaMock.refreshToken.updateMany).toHaveBeenCalled();
     });
   });
+
+  describe('verifyEmail', () => {
+    it('should throw BadRequestException if token is empty', async () => {
+      await expect(service.verifyEmail({ token: '   ' })).rejects.toThrow(
+        'Verification token is required.',
+      );
+    });
+
+    it('should throw BadRequestException if token is not found or expired', async () => {
+      verificationTokenRepoMock.findValidToken.mockResolvedValue(null);
+
+      await expect(service.verifyEmail({ token: 'invalid-or-expired-token' })).rejects.toThrow(
+        'Invalid or expired verification token.',
+      );
+    });
+
+    it('should mark email as verified and delete token if valid', async () => {
+      verificationTokenRepoMock.findValidToken.mockResolvedValue({
+        id: 'token-123',
+        userId: 'user-123',
+        tokenHash: 'hash-abc',
+        user: {
+          id: 'user-123',
+          email: 'jane@example.com',
+          name: 'Jane',
+          isEmailVerified: false,
+        },
+      });
+
+      const result = await service.verifyEmail({ token: 'valid-raw-token' });
+
+      expect(verificationTokenRepoMock.verifyUserEmail).toHaveBeenCalledWith(
+        'user-123',
+        'token-123',
+      );
+      expect(result).toEqual({ message: 'Email verified successfully.' });
+    });
+
+    it('should delete token and return success if user was already verified', async () => {
+      verificationTokenRepoMock.findValidToken.mockResolvedValue({
+        id: 'token-456',
+        userId: 'user-456',
+        tokenHash: 'hash-def',
+        user: {
+          id: 'user-456',
+          email: 'jane@example.com',
+          name: 'Jane',
+          isEmailVerified: true,
+        },
+      });
+
+      const result = await service.verifyEmail({ token: 'valid-token' });
+
+      expect(verificationTokenRepoMock.deleteTokenById).toHaveBeenCalledWith('token-456');
+      expect(verificationTokenRepoMock.verifyUserEmail).not.toHaveBeenCalled();
+      expect(result).toEqual({ message: 'Email verified successfully.' });
+    });
+  });
+
+  describe('resendVerification', () => {
+    it('should return success message without error if user does not exist (anti-enumeration)', async () => {
+      prismaMock.user.findUnique.mockResolvedValue(null);
+
+      const result = await service.resendVerification({ email: 'nonexistent@example.com' });
+
+      expect(result).toEqual({
+        message: 'If an unverified account exists with that email, a new verification link has been sent.',
+      });
+      expect(verificationTokenRepoMock.createToken).not.toHaveBeenCalled();
+      expect(emailServiceMock.sendVerificationEmail).not.toHaveBeenCalled();
+    });
+
+    it('should return success message without sending email if user is already verified', async () => {
+      prismaMock.user.findUnique.mockResolvedValue({
+        id: 'user-verified',
+        email: 'verified@example.com',
+        isEmailVerified: true,
+      });
+
+      const result = await service.resendVerification({ email: 'verified@example.com' });
+
+      expect(result).toEqual({
+        message: 'If an unverified account exists with that email, a new verification link has been sent.',
+      });
+      expect(verificationTokenRepoMock.createToken).not.toHaveBeenCalled();
+      expect(emailServiceMock.sendVerificationEmail).not.toHaveBeenCalled();
+    });
+
+    it('should invalidate old tokens, generate fresh token, and dispatch email for unverified user', async () => {
+      prismaMock.user.findUnique.mockResolvedValue({
+        id: 'user-unverified',
+        email: 'unverified@example.com',
+        name: 'Alex',
+        isEmailVerified: false,
+      });
+
+      const result = await service.resendVerification({ email: 'unverified@example.com' });
+
+      expect(verificationTokenRepoMock.deleteTokensByUserId).toHaveBeenCalledWith('user-unverified');
+      expect(verificationTokenRepoMock.createToken).toHaveBeenCalledWith(
+        'user-unverified',
+        expect.any(String),
+        expect.any(Date),
+      );
+      expect(emailServiceMock.sendVerificationEmail).toHaveBeenCalledWith(
+        'unverified@example.com',
+        'Alex',
+        expect.stringMatching(/^http:\/\/localhost:4200\/verify-email\?token=[a-f0-9]{64}$/),
+        24,
+      );
+      expect(result).toEqual({
+        message: 'If an unverified account exists with that email, a new verification link has been sent.',
+      });
+    });
+
+    it('should handle email dispatch error gracefully during resend', async () => {
+      prismaMock.user.findUnique.mockResolvedValue({
+        id: 'user-unverified',
+        email: 'unverified@example.com',
+        name: 'Alex',
+        isEmailVerified: false,
+      });
+
+      emailServiceMock.sendVerificationEmail.mockRejectedValue(new Error('SES Down'));
+
+      const result = await service.resendVerification({ email: 'unverified@example.com' });
+
+      expect(result).toEqual({
+        message: 'If an unverified account exists with that email, a new verification link has been sent.',
+      });
+    });
+  });
 });
 
 
