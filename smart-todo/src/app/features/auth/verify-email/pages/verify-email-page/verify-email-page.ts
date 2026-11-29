@@ -1,4 +1,4 @@
-import { Component, inject, OnInit } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import {
   LucideSparkles,
@@ -28,7 +28,7 @@ import { VerifyEmailStore } from '../../store/verify-email.store';
   styleUrl: './verify-email-page.scss',
   templateUrl: './verify-email-page.html',
 })
-export class VerifyEmailPageComponent implements OnInit {
+export class VerifyEmailPageComponent {
   protected readonly store = inject(VerifyEmailStore);
   protected readonly appStore = inject(AppStore);
   private readonly route = inject(ActivatedRoute);
@@ -39,7 +39,7 @@ export class VerifyEmailPageComponent implements OnInit {
     'Safe A2UI action dispatching & rollbacks',
   ];
 
-  ngOnInit(): void {
+  constructor() {
     const token = this.route.snapshot.queryParamMap.get('token');
     if (token) {
       this.store.verify(token);
