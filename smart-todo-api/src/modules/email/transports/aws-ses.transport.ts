@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { SESClient, SendEmailCommand, SendEmailCommandInput } from '@aws-sdk/client-ses';
 import { EmailOptions } from '../interfaces/email-options.interface.js';
@@ -23,7 +23,7 @@ export class AwsSesTransport implements EmailTransport {
 
   constructor(
     private readonly configService: ConfigService,
-    customRetryOptions?: RetryOptions,
+    @Optional() customRetryOptions?: RetryOptions,
   ) {
     const emailConfig = getEmailConfig(this.configService);
     this.defaultFromAddress = emailConfig.fromAddress;
