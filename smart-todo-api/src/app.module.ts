@@ -21,6 +21,7 @@ import { EmailModule } from './modules/email/email.module.js';
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
+      envFilePath: ['.env', '../.env', '.env.ses', '../.env.ses'],
     }),
     ScheduleModule.forRoot(),
     ThrottlerModule.forRootAsync({
