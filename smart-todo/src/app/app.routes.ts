@@ -49,6 +49,21 @@ export const routes: Routes = [
     ],
   },
   {
+    path: 'reset-password',
+    canActivate: [guestGuard],
+    loadComponent: () =>
+      import('@layout').then((m) => m.FullScreenLayout),
+    children: [
+      {
+        path: '',
+        loadComponent: () =>
+          import('./features/auth/reset-password/pages/reset-password-page/reset-password-page').then(
+            (m) => m.ResetPasswordPage,
+          ),
+      },
+    ],
+  },
+  {
     path: 'verify-email',
     loadComponent: () =>
       import('@layout').then((m) => m.FullScreenLayout),

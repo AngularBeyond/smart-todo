@@ -162,9 +162,9 @@ flowchart TD
 * **Type:** Feature / Frontend
 * **Description:** Implement `/forgot-password` and `/reset-password` Angular pages with Spartan UI.
 * **Tasks:**
-  - [ ] Implement `/forgot-password` view with email validation and confirmation feedback.
-  - [ ] Implement `/reset-password` form reading `?token=...` with live password strength indicator.
-  - [ ] Unit tests for both views, form validation, and store states.
+  - [x] Implement `/forgot-password` view with email validation and confirmation feedback.
+  - [x] Implement `/reset-password` form reading `?token=...` with live password strength indicator.
+  - [x] Unit tests for both views, form validation, and store states.
 
 #### [STORY-13.4](https://app.shortcut.com/marcotello/story/1588): Password Reset Automated Quality Gate & E2E Tests
 * **Type:** Feature / QA
