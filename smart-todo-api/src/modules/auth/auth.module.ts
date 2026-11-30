@@ -7,6 +7,7 @@ import { AuthService } from './auth.service.js';
 import { JwtStrategy } from './strategies/jwt.strategy.js';
 import { VerificationTokenRepository } from './verification-token.repository.js';
 import { PasswordResetTokenRepository } from './password-reset-token.repository.js';
+import { TwoFactorCodeRepository } from './two-factor-code.repository.js';
 import { EmailModule } from '../email/email.module.js';
 
 @Module({
@@ -30,12 +31,14 @@ import { EmailModule } from '../email/email.module.js';
     JwtStrategy,
     VerificationTokenRepository,
     PasswordResetTokenRepository,
+    TwoFactorCodeRepository,
   ],
   exports: [
     AuthService,
     JwtModule,
     VerificationTokenRepository,
     PasswordResetTokenRepository,
+    TwoFactorCodeRepository,
   ],
 })
 export class AuthModule {}
