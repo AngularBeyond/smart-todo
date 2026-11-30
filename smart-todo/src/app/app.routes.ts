@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { authGuard, guestGuard } from '@core';
+import { authGuard, guestGuard, twoFactorPendingGuard } from '@core';
 
 export const routes: Routes = [
   {
@@ -59,6 +59,21 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./features/auth/reset-password/pages/reset-password-page/reset-password-page').then(
             (m) => m.ResetPasswordPage,
+          ),
+      },
+    ],
+  },
+  {
+    path: 'verify',
+    canActivate: [twoFactorPendingGuard],
+    loadComponent: () =>
+      import('@layout').then((m) => m.FullScreenLayout),
+    children: [
+      {
+        path: '',
+        loadComponent: () =>
+          import('./features/auth/two-factor/pages/verify-page/verify-page').then(
+            (m) => m.VerifyPage,
           ),
       },
     ],

@@ -1,1 +1,1 @@
-// Export pages members here
+export * from './verify-page/verify-page';

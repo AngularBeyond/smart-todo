@@ -204,10 +204,10 @@ flowchart TD
 * **Type:** Feature / Frontend
 * **Description:** Implement `/verify` route with 6-box auto-advancing segmented input and guard.
 * **Tasks:**
-  - [ ] Implement `/verify` route: 6 segmented auto-advancing single-digit boxes with backspace navigation.
-  - [ ] Support clipboard paste distribution across boxes and 60-second countdown timer.
-  - [ ] Implement `twoFactorPendingGuard` redirecting to `/login` if `preAuthToken` is absent.
-  - [ ] Unit tests for auto-advance, backspace, clipboard paste, and form submission.
+  - [x] Implement `/verify` route: 6 segmented auto-advancing single-digit boxes with backspace navigation.
+  - [x] Support clipboard paste distribution across boxes and 60-second countdown timer.
+  - [x] Implement `twoFactorPendingGuard` redirecting to `/login` if `preAuthToken` is absent.
+  - [x] Unit tests for auto-advance, backspace, clipboard paste, and form submission.
 
 #### [STORY-14.4](https://app.shortcut.com/marcotello/story/1592): 2FA Automated Quality Gate & E2E Tests
 * **Type:** Feature / QA
