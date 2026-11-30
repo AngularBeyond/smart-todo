@@ -8,6 +8,7 @@ import { ChangePasswordDto } from './dto/change-password.dto.js';
 import { VerifyEmailDto } from './dto/verify-email.dto.js';
 import { ResendVerificationDto } from './dto/resend-verification.dto.js';
 import { ForgotPasswordDto } from './dto/forgot-password.dto.js';
+import { ResetPasswordDto } from './dto/reset-password.dto.js';
 
 describe('AuthController', () => {
   let controller: AuthController;
@@ -20,6 +21,7 @@ describe('AuthController', () => {
     verifyEmail: ReturnType<typeof vi.fn>;
     resendVerification: ReturnType<typeof vi.fn>;
     requestPasswordReset: ReturnType<typeof vi.fn>;
+    resetPassword: ReturnType<typeof vi.fn>;
   };
 
   beforeEach(async () => {
@@ -32,6 +34,7 @@ describe('AuthController', () => {
       verifyEmail: vi.fn(),
       resendVerification: vi.fn(),
       requestPasswordReset: vi.fn(),
+      resetPassword: vi.fn(),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -187,6 +190,23 @@ describe('AuthController', () => {
 
       const result = await controller.forgotPassword(dto);
       expect(authServiceMock.requestPasswordReset).toHaveBeenCalledWith(dto);
+      expect(result).toEqual(mockMsg);
+    });
+  });
+
+  describe('resetPassword', () => {
+    it('should delegate to authService.resetPassword', async () => {
+      const dto: ResetPasswordDto = {
+        token: 'test-token-12345',
+        newPassword: 'BrandNewSecurePassword123!',
+      };
+      const mockMsg = {
+        message: 'Your password has been successfully reset. Please sign in with your new password.',
+      };
+      authServiceMock.resetPassword.mockResolvedValue(mockMsg);
+
+      const result = await controller.resetPassword(dto);
+      expect(authServiceMock.resetPassword).toHaveBeenCalledWith(dto);
       expect(result).toEqual(mockMsg);
     });
   });

@@ -154,9 +154,9 @@ flowchart TD
 * **Type:** Feature / Backend
 * **Description:** Implement password reset execution and force-revoke active user sessions.
 * **Tasks:**
-  - [ ] Implement `POST /api/v1/auth/reset-password`: validate token, hash new password with Argon2id, consume token.
-  - [ ] Revoke all existing refresh tokens in the database to terminate any active attacker sessions.
-  - [ ] Unit tests for password updates, expired tokens, and session invalidation.
+  - [x] Implement `POST /api/v1/auth/reset-password`: validate token, hash new password with Argon2id, consume token.
+  - [x] Revoke all existing refresh tokens in the database to terminate any active attacker sessions.
+  - [x] Unit tests for password updates, expired tokens, and session invalidation.
 
 #### [STORY-13.3](https://app.shortcut.com/marcotello/story/1587): Frontend Forgot Password & Reset Password UI Views
 * **Type:** Feature / Frontend

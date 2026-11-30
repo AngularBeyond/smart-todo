@@ -1,4 +1,4 @@
-import { ConflictException } from '@nestjs/common';
+import { BadRequestException, ConflictException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { Test, TestingModule } from '@nestjs/testing';
@@ -56,6 +56,7 @@ describe('AuthService', () => {
       deleteTokensByUserId: vi.fn(),
       deleteTokenById: vi.fn(),
       deleteExpiredTokens: vi.fn(),
+      resetUserPasswordAndRevokeSessions: vi.fn(),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -540,6 +541,57 @@ describe('AuthService', () => {
 
       expect(result).toEqual({
         message: 'If an account exists with that email address, a password reset link has been sent.',
+      });
+    });
+  });
+
+  describe('resetPassword', () => {
+    it('should throw BadRequestException if token is empty', async () => {
+      await expect(
+        service.resetPassword({ token: '   ', newPassword: 'NewSecurePassword123!' }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('should throw BadRequestException if token is invalid or expired', async () => {
+      passwordResetTokenRepoMock.findValidToken.mockResolvedValue(null);
+
+      await expect(
+        service.resetPassword({ token: 'invalid-or-expired-token', newPassword: 'NewSecurePassword123!' }),
+      ).rejects.toThrow(BadRequestException);
+
+      expect(passwordResetTokenRepoMock.findValidToken).toHaveBeenCalled();
+      expect(passwordResetTokenRepoMock.resetUserPasswordAndRevokeSessions).not.toHaveBeenCalled();
+    });
+
+    it('should reset password, consume token, and revoke active sessions when token is valid', async () => {
+      const mockTokenRecord = {
+        id: 'reset-tok-123',
+        userId: 'user-reset-99',
+        tokenHash: 'hashed-token-value',
+        expiresAt: new Date(Date.now() + 100000),
+        user: {
+          id: 'user-reset-99',
+          email: 'jordan@example.com',
+          name: 'Jordan',
+        },
+      };
+
+      passwordResetTokenRepoMock.findValidToken.mockResolvedValue(mockTokenRecord);
+      passwordResetTokenRepoMock.resetUserPasswordAndRevokeSessions.mockResolvedValue(undefined);
+
+      const result = await service.resetPassword({
+        token: 'valid-token-abcdef1234567890abcdef1234567890',
+        newPassword: 'BrandNewSecurePassword123!',
+      });
+
+      expect(passwordResetTokenRepoMock.findValidToken).toHaveBeenCalledWith(expect.any(String));
+      expect(passwordResetTokenRepoMock.resetUserPasswordAndRevokeSessions).toHaveBeenCalledWith(
+        'user-reset-99',
+        'reset-tok-123',
+        expect.any(String), // argon2 hash
+      );
+      expect(result).toEqual({
+        message: 'Your password has been successfully reset. Please sign in with your new password.',
       });
     });
   });

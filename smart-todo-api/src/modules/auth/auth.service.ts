@@ -17,6 +17,7 @@ import { ChangePasswordDto } from './dto/change-password.dto.js';
 import { VerifyEmailDto } from './dto/verify-email.dto.js';
 import { ResendVerificationDto } from './dto/resend-verification.dto.js';
 import { ForgotPasswordDto } from './dto/forgot-password.dto.js';
+import { ResetPasswordDto } from './dto/reset-password.dto.js';
 import { EmailService } from '../email/email.service.js';
 import { VerificationTokenRepository } from './verification-token.repository.js';
 import { PasswordResetTokenRepository } from './password-reset-token.repository.js';
@@ -469,6 +470,34 @@ export class AuthService {
     }
 
     return { message: genericMessage };
+  }
+
+  async resetPassword(dto: ResetPasswordDto): Promise<{ message: string }> {
+    const rawToken = (dto.token || '').trim();
+    if (!rawToken) {
+      throw new BadRequestException('Reset token is required.');
+    }
+
+    const tokenHash = createHash('sha256').update(rawToken).digest('hex');
+    const tokenRecord = await this.passwordResetTokenRepo.findValidToken(tokenHash);
+
+    if (!tokenRecord) {
+      throw new BadRequestException('Invalid or expired password reset token.');
+    }
+
+    const newPasswordHash = await argon2.hash(dto.newPassword);
+
+    await this.passwordResetTokenRepo.resetUserPasswordAndRevokeSessions(
+      tokenRecord.userId,
+      tokenRecord.id,
+      newPasswordHash,
+    );
+
+    this.logger.log(`Password reset successfully for user ${tokenRecord.user.email}`);
+
+    return {
+      message: 'Your password has been successfully reset. Please sign in with your new password.',
+    };
   }
 
   private setRefreshTokenCookie(res: Response, rawRefreshToken: string): void {
