@@ -125,7 +125,7 @@ export const TwoFactorStore = signalStore(
             twoFactorService
               .verifyTwoFactor({
                 preAuthToken,
-                code: store.fullCode(),
+                otp: store.fullCode(),
               })
               .pipe(
                 tapResponse({
@@ -188,7 +188,17 @@ export const TwoFactorStore = signalStore(
                     error.error?.message ||
                     (typeof error.error === 'string' ? error.error : null) ||
                     HTTP_ERROR_MESSAGES.UNKNOWN_ERROR;
-                  patchState(store, setError(message));
+
+                  const match = message.match(/wait\s+(\d+)\s+seconds/i);
+                  if (match) {
+                    const remaining = parseInt(match[1], 10);
+                    patchState(store, setError(message), {
+                      cooldownSeconds: remaining,
+                      isCountingDown: true,
+                    });
+                  } else {
+                    patchState(store, setError(message));
+                  }
                 },
               }),
             ),

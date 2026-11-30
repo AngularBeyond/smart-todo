@@ -38,7 +38,7 @@ describe('TwoFactorService', () => {
     it('should send POST request to /api/v1/auth/verify-2fa with code and preAuthToken', () => {
       const request: VerifyTwoFactorRequest = {
         preAuthToken: 'mock-token',
-        code: '123456',
+        otp: '123456',
       };
       const mockResponse = {
         success: true,

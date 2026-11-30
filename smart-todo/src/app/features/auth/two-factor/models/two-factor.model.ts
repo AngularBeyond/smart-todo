@@ -1,6 +1,6 @@
 export interface VerifyTwoFactorRequest {
   preAuthToken: string;
-  code: string;
+  otp: string;
 }
 
 export interface ResendTwoFactorRequest {

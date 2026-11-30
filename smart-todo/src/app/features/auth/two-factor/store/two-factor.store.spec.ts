@@ -149,7 +149,7 @@ describe('TwoFactorStore', () => {
 
       expect(twoFactorServiceMock.verifyTwoFactor).toHaveBeenCalledWith({
         preAuthToken: 'pre-auth-token-123',
-        code: '654321',
+        otp: '654321',
       });
       expect(store.isPending()).toBe(false);
       expect(store.isFulfilled()).toBe(true);

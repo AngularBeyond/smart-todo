@@ -213,9 +213,9 @@ flowchart TD
 * **Type:** Feature / QA
 * **Description:** Automated testing suite for 2FA email OTP flow.
 * **Tasks:**
-  - [ ] Frontend Vitest unit tests for component, store, and guard.
-  - [ ] Playwright E2E spec (`tests/e2e/tests/01-auth/two-factor.spec.ts`).
-  - [ ] Verify successful 2FA login, invalid OTP error banners, attempt decrement counter, and 5th-attempt lockout.
+  - [x] Frontend Vitest unit tests for component, store, and guard.
+  - [x] Playwright E2E spec (`tests/e2e/tests/01-auth/two-factor.spec.ts`).
+  - [x] Verify successful 2FA login, invalid OTP error banners, attempt decrement counter, and 5th-attempt lockout.
 
 ---
 
