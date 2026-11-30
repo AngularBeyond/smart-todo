@@ -186,10 +186,10 @@ flowchart TD
 * **Type:** Feature / Backend
 * **Description:** Implement 6-digit numeric OTP generation and hashing service.
 * **Tasks:**
-  - [ ] Prisma schema update: Add `TwoFactorCode` table (codeHash, userId, attempts, expiresAt 10m, createdAt).
-  - [ ] Implement `TwoFactorService`: cryptographically random 6-digit OTP (`100000`–`999999`).
-  - [ ] Hash code with Argon2/SHA-256 and dispatch email with prominent 6-digit chip.
-  - [ ] Unit tests for OTP entropy and hashing.
+  - [x] Prisma schema update: Add `TwoFactorCode` table (codeHash, userId, attempts, expiresAt 10m, createdAt).
+  - [x] Implement `TwoFactorService`: cryptographically random 6-digit OTP (`100000`–`999999`).
+  - [x] Hash code with Argon2/SHA-256 and dispatch email with prominent 6-digit chip.
+  - [x] Unit tests for OTP entropy and hashing.
 
 #### [STORY-14.2](https://app.shortcut.com/marcotello/story/1590): Backend 2FA Authentication Lifecycle & Route Guarding
 * **Type:** Feature / Backend

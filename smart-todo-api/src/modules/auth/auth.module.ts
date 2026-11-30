@@ -8,6 +8,7 @@ import { JwtStrategy } from './strategies/jwt.strategy.js';
 import { VerificationTokenRepository } from './verification-token.repository.js';
 import { PasswordResetTokenRepository } from './password-reset-token.repository.js';
 import { TwoFactorCodeRepository } from './two-factor-code.repository.js';
+import { TwoFactorService } from './two-factor.service.js';
 import { EmailModule } from '../email/email.module.js';
 
 @Module({
@@ -28,6 +29,7 @@ import { EmailModule } from '../email/email.module.js';
   controllers: [AuthController],
   providers: [
     AuthService,
+    TwoFactorService,
     JwtStrategy,
     VerificationTokenRepository,
     PasswordResetTokenRepository,
@@ -35,6 +37,7 @@ import { EmailModule } from '../email/email.module.js';
   ],
   exports: [
     AuthService,
+    TwoFactorService,
     JwtModule,
     VerificationTokenRepository,
     PasswordResetTokenRepository,
