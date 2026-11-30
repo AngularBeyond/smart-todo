@@ -14,6 +14,13 @@ describe('PasswordResetTokenRepository', () => {
         deleteMany: vi.fn(),
         delete: vi.fn(),
       },
+      user: {
+        update: vi.fn(),
+      },
+      refreshToken: {
+        updateMany: vi.fn(),
+      },
+      $transaction: vi.fn(),
     };
 
     repository = new PasswordResetTokenRepository(mockPrisma as PrismaService);
@@ -120,5 +127,28 @@ describe('PasswordResetTokenRepository', () => {
         },
       },
     });
+  });
+
+  it('should reset user password, consume token, and revoke active sessions in a transaction', async () => {
+    mockPrisma.$transaction.mockImplementation(async (ops: any[]) => Promise.all(ops));
+
+    await repository.resetUserPasswordAndRevokeSessions('user-1', 'tok-abc', 'new-hash-456');
+
+    expect(mockPrisma.user.update).toHaveBeenCalledWith({
+      where: { id: 'user-1' },
+      data: {
+        passwordHash: 'new-hash-456',
+        isEmailVerified: true,
+        emailVerifiedAt: expect.any(Date),
+      },
+    });
+    expect(mockPrisma.passwordResetToken.delete).toHaveBeenCalledWith({
+      where: { id: 'tok-abc' },
+    });
+    expect(mockPrisma.refreshToken.updateMany).toHaveBeenCalledWith({
+      where: { userId: 'user-1', revokedAt: null },
+      data: { revokedAt: expect.any(Date) },
+    });
+    expect(mockPrisma.$transaction).toHaveBeenCalled();
   });
 });

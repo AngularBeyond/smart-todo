@@ -79,4 +79,28 @@ export class PasswordResetTokenRepository {
       },
     });
   }
+
+  async resetUserPasswordAndRevokeSessions(
+    userId: string,
+    tokenId: string,
+    newPasswordHash: string,
+  ): Promise<void> {
+    await this.prisma.$transaction([
+      this.prisma.user.update({
+        where: { id: userId },
+        data: {
+          passwordHash: newPasswordHash,
+          isEmailVerified: true,
+          emailVerifiedAt: new Date(),
+        },
+      }),
+      this.prisma.passwordResetToken.delete({
+        where: { id: tokenId },
+      }),
+      this.prisma.refreshToken.updateMany({
+        where: { userId, revokedAt: null },
+        data: { revokedAt: new Date() },
+      }),
+    ]);
+  }
 }
