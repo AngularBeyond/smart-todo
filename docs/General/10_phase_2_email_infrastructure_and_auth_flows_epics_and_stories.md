@@ -170,9 +170,9 @@ flowchart TD
 * **Type:** Feature / QA
 * **Description:** Automated testing suite for forgot/reset password flow.
 * **Tasks:**
-  - [ ] Frontend Vitest unit tests for components and stores.
-  - [ ] Playwright E2E spec (`tests/e2e/tests/01-auth/password-reset.spec.ts`).
-  - [ ] Verify reset request, token consumption, old password rejection, and new password login.
+  - [x] Frontend Vitest unit tests for components and stores.
+  - [x] Playwright E2E spec (`tests/e2e/tests/01-auth/password-reset.spec.ts`).
+  - [x] Verify reset request, token consumption, old password rejection, and new password login.
 
 ---
 

@@ -78,6 +78,38 @@ export async function createVerificationTokenForUser(email: string): Promise<str
   return rawToken;
 }
 
+export async function createPasswordResetTokenForUser(email: string, expired = false): Promise<string> {
+  const db = getE2EPrisma();
+  const user = await db.user.findUnique({
+    where: { email },
+  });
+
+  if (!user) {
+    throw new Error(`User with email "${email}" not found in test database`);
+  }
+
+  const rawToken = crypto.randomBytes(32).toString('hex');
+  const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
+  const expiresAt = expired
+    ? new Date(Date.now() - 60 * 60 * 1000) // 1 hour ago
+    : new Date(Date.now() + 60 * 60 * 1000); // 1 hour in the future
+
+  // Clean up any existing tokens for this user first
+  await db.passwordResetToken.deleteMany({
+    where: { userId: user.id },
+  });
+
+  await db.passwordResetToken.create({
+    data: {
+      userId: user.id,
+      tokenHash,
+      expiresAt,
+    },
+  });
+
+  return rawToken;
+}
+
 export async function getUserVerificationStatus(email: string): Promise<boolean> {
   const db = getE2EPrisma();
   const user = await db.user.findUnique({
