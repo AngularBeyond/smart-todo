@@ -195,10 +195,10 @@ flowchart TD
 * **Type:** Feature / Backend
 * **Description:** Implement pre-auth token scoping, OTP verification endpoint, and lockout rules.
 * **Tasks:**
-  - [ ] Update `AuthService.login` to issue scoped `preAuthToken` (10m TTL) when 2FA is required.
-  - [ ] Implement `POST /api/v1/auth/verify-2fa` with 5-attempt brute-force threshold and token rotation.
-  - [ ] Implement `POST /api/v1/auth/resend-2fa` with 60-second cooldown timer.
-  - [ ] Unit tests for lockout thresholds, token rotation, and invalid codes.
+  - [x] Update `AuthService.login` to issue scoped `preAuthToken` (10m TTL) when 2FA is required.
+  - [x] Implement `POST /api/v1/auth/verify-2fa` with 5-attempt brute-force threshold and token rotation.
+  - [x] Implement `POST /api/v1/auth/resend-2fa` with 60-second cooldown timer.
+  - [x] Unit tests for lockout thresholds, token rotation, and invalid codes.
 
 #### [STORY-14.3](https://app.shortcut.com/marcotello/story/1591): Frontend 2FA Verification Page & Segmented Input UI (/verify)
 * **Type:** Feature / Frontend

@@ -8,6 +8,8 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 import { EmailService } from '../email/email.service.js';
 import { VerificationTokenRepository } from './verification-token.repository.js';
 import { PasswordResetTokenRepository } from './password-reset-token.repository.js';
+import { TwoFactorCodeRepository } from './two-factor-code.repository.js';
+import { TwoFactorService } from './two-factor.service.js';
 
 describe('AuthService', () => {
   let service: AuthService;
@@ -17,17 +19,21 @@ describe('AuthService', () => {
   let emailServiceMock: any;
   let verificationTokenRepoMock: any;
   let passwordResetTokenRepoMock: any;
+  let twoFactorCodeRepoMock: any;
+  let twoFactorServiceMock: any;
 
   beforeEach(async () => {
     prismaMock = {
       user: {
         findUnique: vi.fn(),
+        update: vi.fn(),
       },
       $transaction: vi.fn(),
     };
 
     jwtMock = {
       signAsync: vi.fn().mockResolvedValue('mock-access-token'),
+      verifyAsync: vi.fn().mockResolvedValue({ sub: 'user-1', email: 'test@example.com', type: 'pre_auth' }),
     };
 
     configMock = {
@@ -59,6 +65,22 @@ describe('AuthService', () => {
       resetUserPasswordAndRevokeSessions: vi.fn(),
     };
 
+    twoFactorCodeRepoMock = {
+      createCode: vi.fn(),
+      findActiveCodeByUserId: vi.fn(),
+      incrementAttempts: vi.fn(),
+      deleteCodeById: vi.fn(),
+      deleteCodesByUserId: vi.fn(),
+    };
+
+    twoFactorServiceMock = {
+      generateOtp: vi.fn().mockReturnValue('123456'),
+      hashOtp: vi.fn().mockResolvedValue('hash-123'),
+      verifyOtpHash: vi.fn().mockResolvedValue(true),
+      generateAndSendOtp: vi.fn().mockResolvedValue({ expiresAt: new Date(Date.now() + 600000) }),
+      verifyOtp: vi.fn().mockResolvedValue({ success: true, attemptsRemaining: 5 }),
+    };
+
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         AuthService,
@@ -68,6 +90,8 @@ describe('AuthService', () => {
         { provide: EmailService, useValue: emailServiceMock },
         { provide: VerificationTokenRepository, useValue: verificationTokenRepoMock },
         { provide: PasswordResetTokenRepository, useValue: passwordResetTokenRepoMock },
+        { provide: TwoFactorCodeRepository, useValue: twoFactorCodeRepoMock },
+        { provide: TwoFactorService, useValue: twoFactorServiceMock },
       ],
     }).compile();
 
@@ -241,8 +265,12 @@ describe('AuthService', () => {
         resMock,
       );
 
-      expect(result.accessToken).toBe('mock-access-token');
-      expect(result.user.email).toBe('jane@example.com');
+      if ('accessToken' in result) {
+        expect(result.accessToken).toBe('mock-access-token');
+        expect(result.user.email).toBe('jane@example.com');
+      } else {
+        expect.unreachable();
+      }
       expect(cookieSpy).toHaveBeenCalledWith('refresh_token', expect.any(String), expect.any(Object));
     });
   });
@@ -592,6 +620,178 @@ describe('AuthService', () => {
       );
       expect(result).toEqual({
         message: 'Your password has been successfully reset. Please sign in with your new password.',
+      });
+    });
+  });
+
+  describe('Two-Factor Authentication Lifecycle', () => {
+    describe('login with 2FA', () => {
+      it('should issue scoped preAuthToken and send OTP email when user has 2FA enabled', async () => {
+        const hashedPassword = await (await import('@node-rs/argon2')).hash('password123');
+        prismaMock.user.findUnique.mockResolvedValue({
+          id: 'u-2fa',
+          email: '2fa@example.com',
+          name: 'Sam',
+          lastName: 'Smith',
+          passwordHash: hashedPassword,
+          isEmailVerified: true,
+          isTwoFactorEnabled: true,
+        });
+
+        jwtMock.signAsync.mockResolvedValue('pre-auth-token-123');
+        const resMock: any = { cookie: vi.fn() };
+
+        const result = await service.login(
+          { email: '2fa@example.com', password: 'password123' },
+          resMock,
+        );
+
+        expect(result).toEqual({
+          requiresTwoFactor: true,
+          preAuthToken: 'pre-auth-token-123',
+        });
+        expect(twoFactorServiceMock.generateAndSendOtp).toHaveBeenCalledWith({
+          id: 'u-2fa',
+          email: '2fa@example.com',
+          name: 'Sam',
+        });
+        expect(resMock.cookie).not.toHaveBeenCalled();
+      });
+    });
+
+    describe('verifyTwoFactor', () => {
+      it('should throw UnauthorizedException if preAuthToken is invalid or not pre_auth type', async () => {
+        jwtMock.verifyAsync.mockRejectedValue(new Error('Invalid token'));
+        const resMock: any = { cookie: vi.fn() };
+
+        await expect(
+          service.verifyTwoFactor({ preAuthToken: 'bad-token', otp: '123456' }, resMock),
+        ).rejects.toThrow('Invalid or expired pre-authentication session.');
+      });
+
+      it('should throw BadRequestException when OTP verification fails with remaining attempts', async () => {
+        jwtMock.verifyAsync.mockResolvedValue({ sub: 'u-1', email: 'test@example.com', type: 'pre_auth' });
+        prismaMock.user.findUnique.mockResolvedValue({ id: 'u-1', email: 'test@example.com' });
+        twoFactorServiceMock.verifyOtp.mockResolvedValue({
+          success: false,
+          reason: 'INVALID_CODE',
+          attemptsRemaining: 3,
+        });
+        const resMock: any = { cookie: vi.fn() };
+
+        await expect(
+          service.verifyTwoFactor({ preAuthToken: 'valid-pre-token', otp: '000000' }, resMock),
+        ).rejects.toThrow('Invalid verification code. 3 attempt(s) remaining.');
+      });
+
+      it('should throw BadRequestException when max attempts exceeded', async () => {
+        jwtMock.verifyAsync.mockResolvedValue({ sub: 'u-1', email: 'test@example.com', type: 'pre_auth' });
+        prismaMock.user.findUnique.mockResolvedValue({ id: 'u-1', email: 'test@example.com' });
+        twoFactorServiceMock.verifyOtp.mockResolvedValue({
+          success: false,
+          reason: 'MAX_ATTEMPTS_EXCEEDED',
+          attemptsRemaining: 0,
+        });
+        const resMock: any = { cookie: vi.fn() };
+
+        await expect(
+          service.verifyTwoFactor({ preAuthToken: 'valid-pre-token', otp: '000000' }, resMock),
+        ).rejects.toThrow('Too many invalid attempts. Please sign in again.');
+      });
+
+      it('should successfully verify 2FA OTP, issue tokens, and return user payload', async () => {
+        jwtMock.verifyAsync.mockResolvedValue({ sub: 'u-1', email: 'test@example.com', type: 'pre_auth' });
+        prismaMock.user.findUnique.mockResolvedValue({
+          id: 'u-1',
+          name: 'Jordan',
+          lastName: 'Davis',
+          email: 'test@example.com',
+          isEmailVerified: true,
+          isTwoFactorEnabled: true,
+        });
+        twoFactorServiceMock.verifyOtp.mockResolvedValue({
+          success: true,
+          attemptsRemaining: 5,
+        });
+
+        prismaMock.$transaction.mockImplementation(async (cb: any) => {
+          const tx = {
+            user: { update: vi.fn() },
+            refreshToken: { create: vi.fn() },
+          };
+          return cb(tx);
+        });
+
+        jwtMock.signAsync.mockResolvedValue('final-access-token');
+        const resMock: any = { cookie: vi.fn() };
+
+        const result = await service.verifyTwoFactor(
+          { preAuthToken: 'valid-pre-token', otp: '123456' },
+          resMock,
+        );
+
+        expect(result.accessToken).toBe('final-access-token');
+        expect(result.user).toEqual({
+          id: 'u-1',
+          name: 'Jordan',
+          lastName: 'Davis',
+          email: 'test@example.com',
+          isEmailVerified: true,
+          isTwoFactorEnabled: true,
+        });
+        expect(resMock.cookie).toHaveBeenCalled();
+      });
+    });
+
+    describe('resendTwoFactor', () => {
+      it('should throw 429 HttpException when cooldown is still active', async () => {
+        jwtMock.verifyAsync.mockResolvedValue({ sub: 'u-1', email: 'test@example.com', type: 'pre_auth' });
+        prismaMock.user.findUnique.mockResolvedValue({ id: 'u-1', email: 'test@example.com', name: 'Jordan' });
+
+        // Created 20 seconds ago (cooldown is 60s)
+        twoFactorCodeRepoMock.findActiveCodeByUserId.mockResolvedValue({
+          id: 'c-1',
+          createdAt: new Date(Date.now() - 20000),
+        });
+
+        await expect(
+          service.resendTwoFactor({ preAuthToken: 'valid-pre-token' }),
+        ).rejects.toThrow('Please wait');
+      });
+
+      it('should resend OTP when cooldown timer has elapsed', async () => {
+        jwtMock.verifyAsync.mockResolvedValue({ sub: 'u-1', email: 'test@example.com', type: 'pre_auth' });
+        prismaMock.user.findUnique.mockResolvedValue({ id: 'u-1', email: 'test@example.com', name: 'Jordan' });
+
+        // Created 70 seconds ago (cooldown is 60s)
+        twoFactorCodeRepoMock.findActiveCodeByUserId.mockResolvedValue({
+          id: 'c-1',
+          createdAt: new Date(Date.now() - 70000),
+        });
+
+        const result = await service.resendTwoFactor({ preAuthToken: 'valid-pre-token' });
+
+        expect(twoFactorServiceMock.generateAndSendOtp).toHaveBeenCalledWith({
+          id: 'u-1',
+          email: 'test@example.com',
+          name: 'Jordan',
+        });
+        expect(result).toEqual({ message: 'Verification code resent successfully.' });
+      });
+    });
+
+    describe('toggleTwoFactor', () => {
+      it('should update user isTwoFactorEnabled setting', async () => {
+        prismaMock.user.update.mockResolvedValue({ isTwoFactorEnabled: true });
+
+        const result = await service.toggleTwoFactor('user-1', true);
+
+        expect(prismaMock.user.update).toHaveBeenCalledWith({
+          where: { id: 'user-1' },
+          data: { isTwoFactorEnabled: true },
+          select: { isTwoFactorEnabled: true },
+        });
+        expect(result).toEqual({ isTwoFactorEnabled: true });
       });
     });
   });

@@ -1,6 +1,8 @@
 import {
   BadRequestException,
   ConflictException,
+  HttpException,
+  HttpStatus,
   Injectable,
   Logger,
   UnauthorizedException,
@@ -18,9 +20,13 @@ import { VerifyEmailDto } from './dto/verify-email.dto.js';
 import { ResendVerificationDto } from './dto/resend-verification.dto.js';
 import { ForgotPasswordDto } from './dto/forgot-password.dto.js';
 import { ResetPasswordDto } from './dto/reset-password.dto.js';
+import { VerifyTwoFactorDto } from './dto/verify-two-factor.dto.js';
+import { ResendTwoFactorDto } from './dto/resend-two-factor.dto.js';
 import { EmailService } from '../email/email.service.js';
 import { VerificationTokenRepository } from './verification-token.repository.js';
 import { PasswordResetTokenRepository } from './password-reset-token.repository.js';
+import { TwoFactorCodeRepository } from './two-factor-code.repository.js';
+import { TwoFactorService } from './two-factor.service.js';
 
 export interface UserResponse {
   id: string;
@@ -28,12 +34,26 @@ export interface UserResponse {
   lastName: string;
   email: string;
   isEmailVerified: boolean;
+  isTwoFactorEnabled?: boolean;
 }
 
 export interface AuthResult {
   accessToken: string;
   user: UserResponse;
 }
+
+export interface TwoFactorRequiredResult {
+  requiresTwoFactor: true;
+  preAuthToken: string;
+}
+
+export interface AuthSuccessResult {
+  requiresTwoFactor?: false;
+  accessToken: string;
+  user: UserResponse;
+}
+
+export type LoginResult = TwoFactorRequiredResult | AuthSuccessResult;
 
 export interface RefreshResult {
   accessToken: string;
@@ -50,6 +70,8 @@ export class AuthService {
     private readonly emailService: EmailService,
     private readonly verificationTokenRepo: VerificationTokenRepository,
     private readonly passwordResetTokenRepo: PasswordResetTokenRepository,
+    private readonly twoFactorCodeRepo: TwoFactorCodeRepository,
+    private readonly twoFactorService: TwoFactorService,
   ) {}
 
   async register(dto: RegisterDto, res: Response): Promise<AuthResult> {
@@ -185,7 +207,7 @@ export class AuthService {
     };
   }
 
-  async login(dto: LoginDto, res: Response): Promise<AuthResult> {
+  async login(dto: LoginDto, res: Response): Promise<LoginResult> {
     const user = await this.prisma.user.findUnique({
       where: { email: dto.email },
     });
@@ -197,6 +219,108 @@ export class AuthService {
     const isPasswordValid = await argon2.verify(user.passwordHash, dto.password);
     if (!isPasswordValid) {
       throw new UnauthorizedException('Invalid email or password.');
+    }
+
+    if (user.isTwoFactorEnabled) {
+      const preAuthToken = await this.jwtService.signAsync(
+        { sub: user.id, email: user.email, type: 'pre_auth' },
+        { expiresIn: '10m' },
+      );
+
+      await this.twoFactorService.generateAndSendOtp({
+        id: user.id,
+        email: user.email,
+        name: user.name,
+      });
+
+      return {
+        requiresTwoFactor: true,
+        preAuthToken,
+      };
+    }
+
+    const rawRefreshToken = randomBytes(40).toString('hex');
+    const tokenHash = createHash('sha256').update(rawRefreshToken).digest('hex');
+    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000); // 7 days
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.user.update({
+        where: { id: user.id },
+        data: { lastLoginAt: new Date() },
+      });
+
+      await tx.refreshToken.create({
+        data: {
+          userId: user.id,
+          tokenHash,
+          expiresAt,
+        },
+      });
+    });
+
+    this.setRefreshTokenCookie(res, rawRefreshToken);
+
+    const payload = { sub: user.id, email: user.email };
+    const accessToken = await this.jwtService.signAsync(payload);
+
+    return {
+      requiresTwoFactor: false,
+      accessToken,
+      user: {
+        id: user.id,
+        name: user.name,
+        lastName: user.lastName,
+        email: user.email,
+        isEmailVerified: user.isEmailVerified,
+        isTwoFactorEnabled: user.isTwoFactorEnabled,
+      },
+    };
+  }
+
+  private async verifyPreAuthToken(preAuthToken: string): Promise<{ sub: string; email: string }> {
+    try {
+      const payload = await this.jwtService.verifyAsync<{
+        sub: string;
+        email: string;
+        type?: string;
+      }>(preAuthToken);
+
+      if (payload.type !== 'pre_auth') {
+        throw new UnauthorizedException('Invalid pre-authentication session.');
+      }
+
+      return { sub: payload.sub, email: payload.email };
+    } catch (error) {
+      if (error instanceof UnauthorizedException) {
+        throw error;
+      }
+      throw new UnauthorizedException('Invalid or expired pre-authentication session.');
+    }
+  }
+
+  async verifyTwoFactor(dto: VerifyTwoFactorDto, res: Response): Promise<AuthResult> {
+    const { sub: userId } = await this.verifyPreAuthToken(dto.preAuthToken);
+
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+    });
+
+    if (!user) {
+      throw new UnauthorizedException('User not found.');
+    }
+
+    const verificationResult = await this.twoFactorService.verifyOtp(user.id, dto.otp);
+
+    if (!verificationResult.success) {
+      if (verificationResult.reason === 'MAX_ATTEMPTS_EXCEEDED') {
+        throw new BadRequestException('Too many invalid attempts. Please sign in again.');
+      }
+      if (verificationResult.reason === 'EXPIRED_OR_NOT_FOUND') {
+        throw new BadRequestException('Verification code has expired. Please request a new one.');
+      }
+      throw new BadRequestException(
+        `Invalid verification code. ${verificationResult.attemptsRemaining} attempt(s) remaining.`,
+      );
     }
 
     const rawRefreshToken = randomBytes(40).toString('hex');
@@ -231,8 +355,51 @@ export class AuthService {
         lastName: user.lastName,
         email: user.email,
         isEmailVerified: user.isEmailVerified,
+        isTwoFactorEnabled: user.isTwoFactorEnabled,
       },
     };
+  }
+
+  async resendTwoFactor(dto: ResendTwoFactorDto): Promise<{ message: string }> {
+    const { sub: userId } = await this.verifyPreAuthToken(dto.preAuthToken);
+
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+    });
+
+    if (!user) {
+      throw new UnauthorizedException('User not found.');
+    }
+
+    const activeCode = await this.twoFactorCodeRepo.findActiveCodeByUserId(user.id);
+    if (activeCode) {
+      const elapsedSeconds = Math.floor((Date.now() - activeCode.createdAt.getTime()) / 1000);
+      const COOLDOWN_SECONDS = 60;
+      if (elapsedSeconds < COOLDOWN_SECONDS) {
+        const remaining = COOLDOWN_SECONDS - elapsedSeconds;
+        throw new HttpException(
+          `Please wait ${remaining} second${remaining === 1 ? '' : 's'} before requesting a new code.`,
+          HttpStatus.TOO_MANY_REQUESTS,
+        );
+      }
+    }
+
+    await this.twoFactorService.generateAndSendOtp({
+      id: user.id,
+      email: user.email,
+      name: user.name,
+    });
+
+    return { message: 'Verification code resent successfully.' };
+  }
+
+  async toggleTwoFactor(userId: string, enabled: boolean): Promise<{ isTwoFactorEnabled: boolean }> {
+    const updated = await this.prisma.user.update({
+      where: { id: userId },
+      data: { isTwoFactorEnabled: enabled },
+      select: { isTwoFactorEnabled: true },
+    });
+    return updated;
   }
 
   async refresh(rawRefreshToken: string | undefined, res: Response): Promise<RefreshResult> {

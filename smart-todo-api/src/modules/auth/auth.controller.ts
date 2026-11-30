@@ -1,7 +1,7 @@
 import { Body, Controller, Get, Patch, Post, Req, Res, UseGuards } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
-import { AuthService, AuthResult, RefreshResult } from './auth.service.js';
+import { AuthService, AuthResult, LoginResult, RefreshResult } from './auth.service.js';
 import { RegisterDto } from './dto/register.dto.js';
 import { LoginDto } from './dto/login.dto.js';
 import { ChangePasswordDto } from './dto/change-password.dto.js';
@@ -9,6 +9,8 @@ import { VerifyEmailDto } from './dto/verify-email.dto.js';
 import { ResendVerificationDto } from './dto/resend-verification.dto.js';
 import { ForgotPasswordDto } from './dto/forgot-password.dto.js';
 import { ResetPasswordDto } from './dto/reset-password.dto.js';
+import { VerifyTwoFactorDto } from './dto/verify-two-factor.dto.js';
+import { ResendTwoFactorDto } from './dto/resend-two-factor.dto.js';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard.js';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 
@@ -30,8 +32,32 @@ export class AuthController {
   async login(
     @Body() dto: LoginDto,
     @Res({ passthrough: true }) res: Response,
-  ): Promise<AuthResult> {
+  ): Promise<LoginResult> {
     return this.authService.login(dto, res);
+  }
+
+  @Throttle({ auth: { limit: 10, ttl: 60000 } })
+  @Post('verify-2fa')
+  async verifyTwoFactor(
+    @Body() dto: VerifyTwoFactorDto,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<AuthResult> {
+    return this.authService.verifyTwoFactor(dto, res);
+  }
+
+  @Throttle({ auth: { limit: 5, ttl: 60000 } })
+  @Post('resend-2fa')
+  async resendTwoFactor(@Body() dto: ResendTwoFactorDto): Promise<{ message: string }> {
+    return this.authService.resendTwoFactor(dto);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Patch('two-factor')
+  async toggleTwoFactor(
+    @CurrentUser('userId') userId: string,
+    @Body('enabled') enabled: boolean,
+  ): Promise<{ isTwoFactorEnabled: boolean }> {
+    return this.authService.toggleTwoFactor(userId, enabled);
   }
 
   @Throttle({ auth: { limit: 10, ttl: 60000 } })

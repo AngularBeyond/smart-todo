@@ -22,6 +22,9 @@ describe('AuthController', () => {
     resendVerification: ReturnType<typeof vi.fn>;
     requestPasswordReset: ReturnType<typeof vi.fn>;
     resetPassword: ReturnType<typeof vi.fn>;
+    verifyTwoFactor: ReturnType<typeof vi.fn>;
+    resendTwoFactor: ReturnType<typeof vi.fn>;
+    toggleTwoFactor: ReturnType<typeof vi.fn>;
   };
 
   beforeEach(async () => {
@@ -35,6 +38,9 @@ describe('AuthController', () => {
       resendVerification: vi.fn(),
       requestPasswordReset: vi.fn(),
       resetPassword: vi.fn(),
+      verifyTwoFactor: vi.fn(),
+      resendTwoFactor: vi.fn(),
+      toggleTwoFactor: vi.fn(),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -208,6 +214,53 @@ describe('AuthController', () => {
       const result = await controller.resetPassword(dto);
       expect(authServiceMock.resetPassword).toHaveBeenCalledWith(dto);
       expect(result).toEqual(mockMsg);
+    });
+  });
+
+  describe('verifyTwoFactor', () => {
+    it('should delegate to authService.verifyTwoFactor', async () => {
+      const dto = { preAuthToken: 'token-123', otp: '123456' };
+      const resMock: any = {};
+      const mockResult: AuthResult = {
+        accessToken: 'access-token-jwt',
+        user: {
+          id: 'u-1',
+          name: 'Jane',
+          lastName: 'Doe',
+          email: 'jane@example.com',
+          isEmailVerified: true,
+          isTwoFactorEnabled: true,
+        },
+      };
+
+      authServiceMock.verifyTwoFactor.mockResolvedValue(mockResult);
+
+      const result = await controller.verifyTwoFactor(dto, resMock);
+      expect(authServiceMock.verifyTwoFactor).toHaveBeenCalledWith(dto, resMock);
+      expect(result).toEqual(mockResult);
+    });
+  });
+
+  describe('resendTwoFactor', () => {
+    it('should delegate to authService.resendTwoFactor', async () => {
+      const dto = { preAuthToken: 'token-123' };
+      const mockResult = { message: 'Verification code resent successfully.' };
+
+      authServiceMock.resendTwoFactor.mockResolvedValue(mockResult);
+
+      const result = await controller.resendTwoFactor(dto);
+      expect(authServiceMock.resendTwoFactor).toHaveBeenCalledWith(dto);
+      expect(result).toEqual(mockResult);
+    });
+  });
+
+  describe('toggleTwoFactor', () => {
+    it('should delegate to authService.toggleTwoFactor', async () => {
+      authServiceMock.toggleTwoFactor.mockResolvedValue({ isTwoFactorEnabled: true });
+
+      const result = await controller.toggleTwoFactor('user-1', true);
+      expect(authServiceMock.toggleTwoFactor).toHaveBeenCalledWith('user-1', true);
+      expect(result).toEqual({ isTwoFactorEnabled: true });
     });
   });
 });
