@@ -1,0 +1,95 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore - Loaded from API's generated Prisma Client
+import { PrismaClient } from '../../../smart-todo-api/node_modules/@prisma/client/index.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+let prisma: any = null;
+
+function getE2EDatabaseUrl(): string {
+  try {
+    const envPath = path.resolve(__dirname, '../../.env.e2e');
+    if (fs.existsSync(envPath)) {
+      const content = fs.readFileSync(envPath, 'utf-8');
+      for (const line of content.split('\n')) {
+        const trimmed = line.trim();
+        if (trimmed.startsWith('DATABASE_URL=')) {
+          let val = trimmed.slice('DATABASE_URL='.length).trim();
+          if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+            val = val.slice(1, -1);
+          }
+          return val;
+        }
+      }
+    }
+  } catch {
+    // Fallback
+  }
+  return 'mysql://smart_todo_user:smart_todo_pass@localhost:3307/smart_todo';
+}
+
+export function getE2EPrisma(): any {
+  if (!prisma) {
+    const databaseUrl = getE2EDatabaseUrl();
+    process.env['DATABASE_URL'] = databaseUrl;
+    prisma = new PrismaClient({
+      datasources: {
+        db: {
+          url: databaseUrl,
+        },
+      },
+    });
+  }
+  return prisma;
+}
+
+export async function createVerificationTokenForUser(email: string): Promise<string> {
+  const db = getE2EPrisma();
+  const user = await db.user.findUnique({
+    where: { email },
+  });
+
+  if (!user) {
+    throw new Error(`User with email "${email}" not found in test database`);
+  }
+
+  const rawToken = crypto.randomBytes(32).toString('hex');
+  const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
+  const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+
+  // Clean up any existing tokens for this user first
+  await db.emailVerificationToken.deleteMany({
+    where: { userId: user.id },
+  });
+
+  await db.emailVerificationToken.create({
+    data: {
+      userId: user.id,
+      tokenHash,
+      expiresAt,
+    },
+  });
+
+  return rawToken;
+}
+
+export async function getUserVerificationStatus(email: string): Promise<boolean> {
+  const db = getE2EPrisma();
+  const user = await db.user.findUnique({
+    where: { email },
+    select: { isEmailVerified: true },
+  });
+  return !!user?.isEmailVerified;
+}
+
+export async function closeE2EDb(): Promise<void> {
+  if (prisma) {
+    await prisma.$disconnect();
+    prisma = null;
+  }
+}

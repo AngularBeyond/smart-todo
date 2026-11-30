@@ -12,6 +12,14 @@ export class PrismaService
     if (dbUrl.includes('tidbcloud.com')) {
       const adapter = new PrismaTiDBCloud({ url: dbUrl });
       super({ adapter });
+    } else if (dbUrl) {
+      super({
+        datasources: {
+          db: {
+            url: dbUrl,
+          },
+        },
+      });
     } else {
       super();
     }

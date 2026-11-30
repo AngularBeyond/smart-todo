@@ -129,9 +129,9 @@ flowchart TD
 * **Type:** Feature / QA
 * **Description:** Automated testing suite for registration email verification flow.
 * **Tasks:**
-  - [ ] Frontend Vitest unit tests for verification page and stores.
-  - [ ] Playwright E2E spec (`tests/e2e/tests/01-auth/email-verification.spec.ts`).
-  - [ ] Verify token consumption, redirect, and invalid/expired error handling.
+  - [x] Frontend Vitest unit tests for verification page and stores.
+  - [x] Playwright E2E spec (`tests/e2e/tests/01-auth/email-verification.spec.ts`).
+  - [x] Verify token consumption, redirect, and invalid/expired error handling.
 
 ---
 
