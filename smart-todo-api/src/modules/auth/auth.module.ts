@@ -6,6 +6,7 @@ import { AuthController } from './auth.controller.js';
 import { AuthService } from './auth.service.js';
 import { JwtStrategy } from './strategies/jwt.strategy.js';
 import { VerificationTokenRepository } from './verification-token.repository.js';
+import { PasswordResetTokenRepository } from './password-reset-token.repository.js';
 import { EmailModule } from '../email/email.module.js';
 
 @Module({
@@ -24,7 +25,17 @@ import { EmailModule } from '../email/email.module.js';
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, JwtStrategy, VerificationTokenRepository],
-  exports: [AuthService, JwtModule, VerificationTokenRepository],
+  providers: [
+    AuthService,
+    JwtStrategy,
+    VerificationTokenRepository,
+    PasswordResetTokenRepository,
+  ],
+  exports: [
+    AuthService,
+    JwtModule,
+    VerificationTokenRepository,
+    PasswordResetTokenRepository,
+  ],
 })
 export class AuthModule {}
