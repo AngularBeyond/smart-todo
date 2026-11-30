@@ -21,6 +21,7 @@ describe('LoginStore', () => {
   };
   let appStoreMock: {
     setAccessToken: ReturnType<typeof vi.fn>;
+    setPreAuthToken: ReturnType<typeof vi.fn>;
   };
 
   const mockAuthResponse = {
@@ -48,6 +49,7 @@ describe('LoginStore', () => {
     };
     appStoreMock = {
       setAccessToken: vi.fn(),
+      setPreAuthToken: vi.fn(),
     };
 
     TestBed.configureTestingModule({
@@ -94,6 +96,27 @@ describe('LoginStore', () => {
       expect(appStoreMock.setAccessToken).toHaveBeenCalledWith('mock-access-token');
       expect(dispatcherMock.dispatch).toHaveBeenCalledWith(userAuthenticated());
       expect(routerMock.navigate).toHaveBeenCalledWith(['/']);
+    });
+
+    it('should handle requiresTwoFactor response by setting preAuthToken and navigating to /verify', () => {
+      const mock2faResponse = {
+        success: true,
+        data: {
+          requiresTwoFactor: true,
+          preAuthToken: 'mock-pre-auth-token',
+        },
+      };
+      httpServiceMock.post.mockReturnValue(of(mock2faResponse));
+
+      store.login({ email: 'jordan@example.com', password: 'password123' });
+
+      expect(store.isPending()).toBe(false);
+      expect(store.isFulfilled()).toBe(true);
+      expect(store.error()).toBeNull();
+      expect(appStoreMock.setPreAuthToken).toHaveBeenCalledWith('mock-pre-auth-token');
+      expect(routerMock.navigate).toHaveBeenCalledWith(['/verify']);
+      expect(appStoreMock.setAccessToken).not.toHaveBeenCalled();
+      expect(dispatcherMock.dispatch).not.toHaveBeenCalled();
     });
 
     it('should capture backend error message on failure', () => {

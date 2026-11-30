@@ -21,8 +21,10 @@ import { AppStore } from '../../../../core/store/app.store';
 import { LoginCredentials, LoginFeatureState } from '../models';
 
 export interface AuthSuccessPayload {
-  accessToken: string;
-  user: {
+  requiresTwoFactor?: boolean;
+  preAuthToken?: string;
+  accessToken?: string;
+  user?: {
     id: string;
     name: string;
     lastName: string;
@@ -59,7 +61,14 @@ export const LoginStore = signalStore(
               tapResponse({
                 next: (response) => {
                   patchState(store, setFulfilled());
-                  appStore.setAccessToken(response.data.accessToken);
+                  if (response.data.requiresTwoFactor && response.data.preAuthToken) {
+                    appStore.setPreAuthToken(response.data.preAuthToken);
+                    void router.navigate(['/verify']);
+                    return;
+                  }
+                  if (response.data.accessToken) {
+                    appStore.setAccessToken(response.data.accessToken);
+                  }
                   dispatcher.dispatch(userAuthenticated());
                   void router.navigate(['/']);
                 },

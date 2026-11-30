@@ -44,6 +44,7 @@ export interface AppState {
   theme: ThemeMode;
   isMobileSidebarOpen: boolean;
   isVerificationBannerDismissed: boolean;
+  preAuthToken: string | null;
 }
 
 export const initialAppState: AppState = {
@@ -53,6 +54,8 @@ export const initialAppState: AppState = {
   theme: 'light',
   isMobileSidebarOpen: false,
   isVerificationBannerDismissed: false,
+  preAuthToken:
+    typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('pre_auth_token') : null,
 };
 
 /**
@@ -202,7 +205,20 @@ export const AppStore = signalStore(
     ) => {
       return {
         setAccessToken(accessToken: string | null): void {
-          patchState(store, { accessToken, isAuthenticated: !!accessToken });
+          patchState(store, { accessToken, isAuthenticated: !!accessToken, preAuthToken: null });
+          if (typeof sessionStorage !== 'undefined') {
+            sessionStorage.removeItem('pre_auth_token');
+          }
+        },
+        setPreAuthToken(preAuthToken: string | null): void {
+          patchState(store, { preAuthToken });
+          if (typeof sessionStorage !== 'undefined') {
+            if (preAuthToken) {
+              sessionStorage.setItem('pre_auth_token', preAuthToken);
+            } else {
+              sessionStorage.removeItem('pre_auth_token');
+            }
+          }
         },
         setAuthenticated(isAuthenticated: boolean): void {
           patchState(store, { isAuthenticated });
