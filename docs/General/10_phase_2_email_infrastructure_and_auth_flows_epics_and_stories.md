@@ -229,50 +229,105 @@ flowchart TD
 * **Type:** Chore / Infrastructure
 * **Description:** Configure Cloudflare nameservers, DNS records, and SSL/TLS proxying for smart-todo.net.
 * **Tasks:**
-  - [ ] Add `smart-todo.net` to Cloudflare account and update nameservers in Hostinger.
-  - [ ] Create apex A record (`@`) pointing to Hostinger IP (`89.116.192.181`, Proxied / Orange Cloud).
-  - [ ] Create API subdomain A record (`api`) pointing to Hostinger IP (`89.116.192.181`, Proxied / Orange Cloud).
-  - [ ] Configure SSL/TLS encryption mode to Full (Strict), enable Always Use HTTPS and Automatic HTTPS Rewrites.
-  - [ ] Verify global DNS resolution via `dns.google`.
+  - [x] Add `smart-todo.net` to Cloudflare account and update nameservers in Hostinger.
+  - [x] Create apex A record (`@`) pointing to Hostinger IP (`89.116.192.181`, Proxied / Orange Cloud).
+  - [x] Create API subdomain A record (`api`) pointing to Hostinger IP (`89.116.192.181`, Proxied / Orange Cloud).
+  - [x] Configure SSL/TLS encryption mode to Full (Strict), enable Always Use HTTPS and Automatic HTTPS Rewrites.
+  - [x] Verify global DNS resolution via `dns.google`.
 
 #### [STORY-15.2](https://app.shortcut.com/marcotello/story/1595): AWS SES Domain Identity & DKIM/SPF/DMARC Setup for smart-todo.net
 * **Type:** Chore / Cloud
 * **Description:** Establish production transactional email infrastructure for smart-todo.net in AWS SES and configure authentication records.
 * **Tasks:**
-  - [ ] Register domain identity `smart-todo.net` in AWS SES (`us-west-1`) with Easy DKIM (`RSA_2048_BIT`).
-  - [ ] Add 3 DKIM CNAME records to Cloudflare zone (DNS Only / Grey Cloud).
-  - [ ] Add SPF TXT record at apex (`@`): `v=spf1 include:amazonses.com ~all`.
-  - [ ] Add DMARC TXT record at `_dmarc`: `v=DMARC1; p=none; sp=none;`.
-  - [ ] Update `.env.ses` with `EMAIL_FROM_ADDRESS=noreply@smart-todo.net`.
-  - [ ] Verify SES domain identity and DKIM status transitions to `SUCCESS`.
+  - [x] Register domain identity `smart-todo.net` in AWS SES (`us-west-1`) with Easy DKIM (`RSA_2048_BIT`).
+  - [x] Add 3 DKIM CNAME records to Cloudflare zone (DNS Only / Grey Cloud).
+  - [x] Add SPF TXT record at apex (`@`): `v=spf1 include:amazonses.com ~all`.
+  - [x] Add DMARC TXT record at `_dmarc`: `v=DMARC1; p=none; sp=none;`.
+  - [x] Update `.env.ses` with `EMAIL_FROM_ADDRESS=noreply@smart-todo.net`.
+  - [x] Verify SES domain identity and DKIM status transitions to `SUCCESS`.
 
 #### [STORY-15.3](https://app.shortcut.com/marcotello/story/1596): Hostinger Environment, Node.js Container & Database Provisioning
 * **Type:** Chore / Infrastructure
 * **Description:** Provision Hostinger hosting containers, static website root, and the production MySQL database for smart-todo.net.
 * **Tasks:**
-  - [ ] Add `smart-todo.net` website in Hostinger control panel with static web root for frontend.
-  - [ ] Set up Node.js 22 application runtime container on Hostinger for `api.smart-todo.net`.
-  - [ ] Provision production MySQL database on Hostinger for `smart-todo.net`.
-  - [ ] Generate database user credentials and verify remote access / connection pooling.
+  - [x] Add `smart-todo.net` website in Hostinger control panel with static web root for frontend.
+  - [x] Set up Node.js 22 application runtime container on Hostinger for `api.smart-todo.net`.
+  - [x] Provision production MySQL database on Hostinger for `smart-todo.net`.
+  - [x] Generate database user credentials and verify remote access / connection pooling.
 
 #### [STORY-15.4](https://app.shortcut.com/marcotello/story/1597): Database Data Migration, GitHub Actions Cutover & Live Deployment
 * **Type:** Feature / DevOps
 * **Description:** Migrate existing database records, refactor CI/CD pipelines, cut over application environment configs, and deploy to smart-todo.net.
 * **Tasks:**
-  - [ ] Export all table data (users, accounts, todo lists, todos) from legacy database on Hostinger.
-  - [ ] Apply `prisma migrate deploy` to new production database and import all existing records.
-  - [ ] Update frontend `environment.prod.ts` to `https://api.smart-todo.net/api/v1`.
-  - [ ] Update backend CORS origin configuration in `smart-todo-api` to allow `https://smart-todo.net`.
-  - [ ] Refactor `deploy.yml` and `deploy-hostinger.mjs` to use `smart-todo.net` and `api.smart-todo.net` as targets.
-  - [ ] Update repository GitHub Secrets (`DATABASE_URL`, `FRONTEND_DOMAIN`, `API_DOMAIN`).
-  - [ ] Trigger deployment via GitHub Actions and verify live web app and API health.
+  - [x] Export all table data (users, accounts, todo lists, todos) from legacy database on Hostinger.
+  - [x] Apply `prisma migrate deploy` to new production database and import all existing records.
+  - [x] Update frontend `environment.prod.ts` to `https://api.smart-todo.net/api/v1`.
+  - [x] Update backend CORS origin configuration in `smart-todo-api` to allow `https://smart-todo.net`.
+  - [x] Refactor `deploy.yml` and `deploy-hostinger.mjs` to use `smart-todo.net` and `api.smart-todo.net` as targets.
+  - [x] Update repository GitHub Secrets (`DATABASE_URL`, `FRONTEND_DOMAIN`, `API_DOMAIN`).
+  - [x] Trigger deployment via GitHub Actions and verify live web app and API health.
 
 #### [STORY-15.5](https://app.shortcut.com/marcotello/story/1598): Legacy Subdomain Decommissioning & Infrastructure Cleanup
 * **Type:** Chore / Infrastructure
 * **Description:** Clean up legacy Smart Todo resources, DNS entries, and database on angularbeyond.com to restore the blog to a pristine state.
 * **Tasks:**
-  - [ ] Remove DNS records for `smart-todo` and `todo-api` from `angularbeyond.com` Cloudflare zone.
-  - [ ] Clean up AWS SES DKIM CNAMEs on `angularbeyond.com` and revert SPF to pure Google Workspace.
-  - [ ] Delete legacy subdomains and application folders on Hostinger (`smart-todo.angularbeyond.com`, `todo-api.angularbeyond.com`).
-  - [ ] Drop the legacy MySQL database on Hostinger after verifying data integrity on `smart-todo.net`.
+  - [x] Remove DNS records for `smart-todo` and `todo-api` from `angularbeyond.com` Cloudflare zone.
+  - [x] Clean up AWS SES DKIM CNAMEs on `angularbeyond.com` and revert SPF to pure Google Workspace.
+  - [x] Delete legacy subdomains and application folders on Hostinger (`smart-todo.angularbeyond.com`, `todo-api.angularbeyond.com`).
+  - [x] Drop the legacy MySQL database on Hostinger after verifying data integrity on `smart-todo.net`.
+
+---
+
+## 8. EPIC-16: Flow Testing, Multi-Region SES Sandboxing & Production Release
+
+* **Shortcut Epic:** [Epic 1630](https://app.shortcut.com/marcotello/epic/1630)
+
+### Stories Breakdown
+
+#### [STORY-16.1](https://app.shortcut.com/marcotello/story/1631): Manual Flow Verification & Bug Remediation
+* **Type:** Feature / QA & Fixes
+* **Description:** Validate end-to-end user journeys (registration email verification, password reset, 2FA OTP verification, task list CRUD, reordering) through manual user testing, and remediate any bugs discovered.
+* **Tasks:**
+  - [ ] Execute manual verification of user registration and email confirmation flow.
+  - [ ] Execute manual verification of self-service forgot password and reset token flow.
+  - [ ] Execute manual verification of two-factor authentication (2FA) segmented input and OTP verification.
+  - [ ] Log, triage, and remediate any functional bugs or UI discrepancies reported.
+  - [ ] Ensure all unit and E2E regression tests pass after bug fixes.
+
+#### [STORY-16.2](https://app.shortcut.com/marcotello/story/1632): AWS SES Sandbox Provisioning in Secondary Region (Staging/Dev)
+* **Type:** Chore / Cloud
+* **Description:** Provision an isolated AWS SES domain identity and verification records in a secondary AWS region to serve as a dedicated sandbox for development and preview testing without consuming production quotas.
+* **Tasks:**
+  - [ ] Register domain identity `smart-todo.net` in secondary AWS region.
+  - [ ] Configure DKIM CNAME records in Cloudflare zone for the secondary sandbox region.
+  - [ ] Configure SPF/DMARC alignment for the secondary region.
+  - [ ] Generate IAM credentials with scoped `ses:SendEmail` permissions for the sandbox region.
+
+#### [STORY-16.3](https://app.shortcut.com/marcotello/story/1633): Environment Integration for Local Dev & Vercel Staging
+* **Type:** Chore / DevOps
+* **Description:** Wire the new AWS SES secondary sandbox credentials into the local development environment on this machine and the Vercel staging preview pipeline.
+* **Tasks:**
+  - [ ] Update `smart-todo-api/.env` with secondary region credentials (`AWS_SES_REGION`, access keys).
+  - [ ] Configure Vercel staging environment variables with secondary sandbox credentials.
+  - [ ] Verify transactional email dispatch in local dev mode.
+  - [ ] Verify transactional email dispatch in Vercel staging preview deployment.
+
+#### [STORY-16.4](https://app.shortcut.com/marcotello/story/1634): AWS SES Production Access Promotion for Primary Region (us-west-1)
+* **Type:** Chore / Cloud
+* **Description:** Request and verify AWS SES production access (lifting sandbox limits) in the primary region (`us-west-1` North California) for live production transactional emails.
+* **Tasks:**
+  - [ ] Formulate and submit AWS SES Production Access request in `us-west-1` with transactional use-case details, bounce/complaint handling, and recipient opt-in justification.
+  - [ ] Monitor approval status from AWS Support.
+  - [ ] Verify production sending quota increase and removal of verified-recipients-only sandbox restriction.
+
+#### [STORY-16.5](https://app.shortcut.com/marcotello/story/1635): Production Release, Branch Merge, Semantic Tagging & Auto-Deployment
+* **Type:** Feature / DevOps
+* **Description:** Merge validated Phase 2 feature changes from `main` into `production` branch, create the semantic release tag, and trigger the GitHub Actions automated production deployment to Hostinger.
+* **Tasks:**
+  - [ ] Run full automated test suite (API unit, Web unit, Playwright E2E) to verify 100% green pass.
+  - [ ] Merge `main` into `production` branch.
+  - [ ] Create semantic release tag (e.g., `v2.0.0`).
+  - [ ] Trigger and monitor GitHub Actions `deploy.yml` workflow for Hostinger production deployment.
+  - [ ] Perform live post-deployment smoke test on `https://smart-todo.net` and `https://api.smart-todo.net`.
+
 
