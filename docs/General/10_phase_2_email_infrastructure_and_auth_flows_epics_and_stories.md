@@ -145,10 +145,10 @@ flowchart TD
 * **Type:** Feature / Backend
 * **Description:** Implement secure forgot-password request endpoint with constant-time response protection.
 * **Tasks:**
-  - [ ] Prisma schema update: Add `PasswordResetToken` table (token hash, userId, expiresAt 1h, createdAt).
-  - [ ] Implement `POST /api/v1/auth/forgot-password` with generic HTTP 200 response (timing-attack defense).
-  - [ ] Dispatch password reset email with secure action link if user exists.
-  - [ ] Unit tests verifying constant-time behavior and token hashing.
+  - [x] Prisma schema update: Add `PasswordResetToken` table (token hash, userId, expiresAt 1h, createdAt).
+  - [x] Implement `POST /api/v1/auth/forgot-password` with generic HTTP 200 response (timing-attack defense).
+  - [x] Dispatch password reset email with secure action link if user exists.
+  - [x] Unit tests verifying constant-time behavior and token hashing.
 
 #### [STORY-13.2](https://app.shortcut.com/marcotello/story/1586): Password Reset Endpoint & Session Invalidation
 * **Type:** Feature / Backend

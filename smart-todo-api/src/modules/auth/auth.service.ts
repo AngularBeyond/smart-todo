@@ -16,8 +16,10 @@ import { LoginDto } from './dto/login.dto.js';
 import { ChangePasswordDto } from './dto/change-password.dto.js';
 import { VerifyEmailDto } from './dto/verify-email.dto.js';
 import { ResendVerificationDto } from './dto/resend-verification.dto.js';
+import { ForgotPasswordDto } from './dto/forgot-password.dto.js';
 import { EmailService } from '../email/email.service.js';
 import { VerificationTokenRepository } from './verification-token.repository.js';
+import { PasswordResetTokenRepository } from './password-reset-token.repository.js';
 
 export interface UserResponse {
   id: string;
@@ -46,6 +48,7 @@ export class AuthService {
     private readonly configService: ConfigService,
     private readonly emailService: EmailService,
     private readonly verificationTokenRepo: VerificationTokenRepository,
+    private readonly passwordResetTokenRepo: PasswordResetTokenRepository,
   ) {}
 
   async register(dto: RegisterDto, res: Response): Promise<AuthResult> {
@@ -413,6 +416,59 @@ export class AuthService {
     }
 
     return { message: successMessage };
+  }
+
+  async requestPasswordReset(dto: ForgotPasswordDto): Promise<{ message: string }> {
+    const genericMessage =
+      'If an account exists with that email address, a password reset link has been sent.';
+
+    const normalizedEmail = (dto.email || '').trim().toLowerCase();
+    const user = await this.prisma.user.findUnique({
+      where: { email: normalizedEmail },
+      select: { id: true, email: true, name: true },
+    });
+
+    if (!user) {
+      // Timing-attack mitigation: simulate constant-time cryptographic computation
+      const dummyBuffer = randomBytes(32).toString('hex');
+      createHash('sha256').update(dummyBuffer).digest('hex');
+      return { message: genericMessage };
+    }
+
+    // Invalidate existing reset tokens for this user
+    await this.passwordResetTokenRepo.deleteTokensByUserId(user.id);
+
+    // Generate new 32-byte cryptographically secure random token and SHA-256 hash
+    const rawResetToken = randomBytes(32).toString('hex');
+    const tokenHash = createHash('sha256').update(rawResetToken).digest('hex');
+    const expiresAt = new Date(Date.now() + 60 * 60 * 1000); // 1 hour TTL
+
+    await this.passwordResetTokenRepo.createToken(
+      user.id,
+      tokenHash,
+      expiresAt,
+    );
+
+    // Build URL and send password reset email
+    const frontendUrls = this.configService.get<string>('FRONTEND_URL') || 'http://localhost:4200';
+    const primaryFrontendUrl = frontendUrls.split(',')[0].trim().replace(/\/+$/, '');
+    const resetUrl = `${primaryFrontendUrl}/reset-password?token=${rawResetToken}`;
+
+    try {
+      await this.emailService.sendPasswordResetEmail(
+        user.email,
+        user.name,
+        resetUrl,
+        1,
+      );
+    } catch (emailError) {
+      this.logger.error(
+        `Failed to send password reset email to ${user.email}: ${(emailError as Error).message}`,
+        (emailError as Error).stack,
+      );
+    }
+
+    return { message: genericMessage };
   }
 
   private setRefreshTokenCookie(res: Response, rawRefreshToken: string): void {

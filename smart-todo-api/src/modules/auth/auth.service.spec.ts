@@ -7,6 +7,7 @@ import { AuthService } from './auth.service.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { EmailService } from '../email/email.service.js';
 import { VerificationTokenRepository } from './verification-token.repository.js';
+import { PasswordResetTokenRepository } from './password-reset-token.repository.js';
 
 describe('AuthService', () => {
   let service: AuthService;
@@ -15,6 +16,7 @@ describe('AuthService', () => {
   let configMock: any;
   let emailServiceMock: any;
   let verificationTokenRepoMock: any;
+  let passwordResetTokenRepoMock: any;
 
   beforeEach(async () => {
     prismaMock = {
@@ -37,6 +39,7 @@ describe('AuthService', () => {
 
     emailServiceMock = {
       sendVerificationEmail: vi.fn().mockResolvedValue({ success: true, messageId: 'msg-1' }),
+      sendPasswordResetEmail: vi.fn().mockResolvedValue({ success: true, messageId: 'msg-reset-1' }),
     };
 
     verificationTokenRepoMock = {
@@ -47,6 +50,14 @@ describe('AuthService', () => {
       verifyUserEmail: vi.fn(),
     };
 
+    passwordResetTokenRepoMock = {
+      createToken: vi.fn(),
+      findValidToken: vi.fn(),
+      deleteTokensByUserId: vi.fn(),
+      deleteTokenById: vi.fn(),
+      deleteExpiredTokens: vi.fn(),
+    };
+
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         AuthService,
@@ -55,6 +66,7 @@ describe('AuthService', () => {
         { provide: ConfigService, useValue: configMock },
         { provide: EmailService, useValue: emailServiceMock },
         { provide: VerificationTokenRepository, useValue: verificationTokenRepoMock },
+        { provide: PasswordResetTokenRepository, useValue: passwordResetTokenRepoMock },
       ],
     }).compile();
 
@@ -467,6 +479,67 @@ describe('AuthService', () => {
 
       expect(result).toEqual({
         message: 'If an unverified account exists with that email, a new verification link has been sent.',
+      });
+    });
+  });
+
+  describe('requestPasswordReset', () => {
+    it('should return generic success message without sending email when user does not exist', async () => {
+      prismaMock.user.findUnique.mockResolvedValue(null);
+
+      const result = await service.requestPasswordReset({ email: 'nonexistent@example.com' });
+
+      expect(result).toEqual({
+        message: 'If an account exists with that email address, a password reset link has been sent.',
+      });
+      expect(passwordResetTokenRepoMock.deleteTokensByUserId).not.toHaveBeenCalled();
+      expect(passwordResetTokenRepoMock.createToken).not.toHaveBeenCalled();
+      expect(emailServiceMock.sendPasswordResetEmail).not.toHaveBeenCalled();
+    });
+
+    it('should invalidate old tokens, create a 1-hour reset token, and dispatch email when user exists', async () => {
+      prismaMock.user.findUnique.mockResolvedValue({
+        id: 'user-reset-1',
+        email: 'user@example.com',
+        name: 'Jordan',
+      });
+
+      const result = await service.requestPasswordReset({ email: '  USER@EXAMPLE.COM  ' });
+
+      expect(prismaMock.user.findUnique).toHaveBeenCalledWith({
+        where: { email: 'user@example.com' },
+        select: { id: true, email: true, name: true },
+      });
+      expect(passwordResetTokenRepoMock.deleteTokensByUserId).toHaveBeenCalledWith('user-reset-1');
+      expect(passwordResetTokenRepoMock.createToken).toHaveBeenCalledWith(
+        'user-reset-1',
+        expect.any(String),
+        expect.any(Date),
+      );
+      expect(emailServiceMock.sendPasswordResetEmail).toHaveBeenCalledWith(
+        'user@example.com',
+        'Jordan',
+        expect.stringMatching(/^http:\/\/localhost:4200\/reset-password\?token=[a-f0-9]{64}$/),
+        1,
+      );
+      expect(result).toEqual({
+        message: 'If an account exists with that email address, a password reset link has been sent.',
+      });
+    });
+
+    it('should catch email dispatch errors gracefully and still return generic message', async () => {
+      prismaMock.user.findUnique.mockResolvedValue({
+        id: 'user-reset-1',
+        email: 'user@example.com',
+        name: 'Jordan',
+      });
+
+      emailServiceMock.sendPasswordResetEmail.mockRejectedValue(new Error('SES Outage'));
+
+      const result = await service.requestPasswordReset({ email: 'user@example.com' });
+
+      expect(result).toEqual({
+        message: 'If an account exists with that email address, a password reset link has been sent.',
       });
     });
   });

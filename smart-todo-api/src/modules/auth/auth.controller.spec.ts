@@ -7,6 +7,7 @@ import { LoginDto } from './dto/login.dto.js';
 import { ChangePasswordDto } from './dto/change-password.dto.js';
 import { VerifyEmailDto } from './dto/verify-email.dto.js';
 import { ResendVerificationDto } from './dto/resend-verification.dto.js';
+import { ForgotPasswordDto } from './dto/forgot-password.dto.js';
 
 describe('AuthController', () => {
   let controller: AuthController;
@@ -18,6 +19,7 @@ describe('AuthController', () => {
     logout: ReturnType<typeof vi.fn>;
     verifyEmail: ReturnType<typeof vi.fn>;
     resendVerification: ReturnType<typeof vi.fn>;
+    requestPasswordReset: ReturnType<typeof vi.fn>;
   };
 
   beforeEach(async () => {
@@ -29,6 +31,7 @@ describe('AuthController', () => {
       logout: vi.fn(),
       verifyEmail: vi.fn(),
       resendVerification: vi.fn(),
+      requestPasswordReset: vi.fn(),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -170,6 +173,20 @@ describe('AuthController', () => {
 
       const result = await controller.resendVerification(dto);
       expect(authServiceMock.resendVerification).toHaveBeenCalledWith(dto);
+      expect(result).toEqual(mockMsg);
+    });
+  });
+
+  describe('forgotPassword', () => {
+    it('should delegate to authService.requestPasswordReset', async () => {
+      const dto: ForgotPasswordDto = { email: 'user@example.com' };
+      const mockMsg = {
+        message: 'If an account exists with that email address, a password reset link has been sent.',
+      };
+      authServiceMock.requestPasswordReset.mockResolvedValue(mockMsg);
+
+      const result = await controller.forgotPassword(dto);
+      expect(authServiceMock.requestPasswordReset).toHaveBeenCalledWith(dto);
       expect(result).toEqual(mockMsg);
     });
   });
