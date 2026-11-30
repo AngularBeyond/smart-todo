@@ -5,10 +5,19 @@ export class BasePage {
   readonly logoutButton: Locator;
   readonly themeToggleButton: Locator;
 
+  // Unverified Email Banner Locators
+  readonly unverifiedBanner: Locator;
+  readonly resendVerificationButton: Locator;
+  readonly dismissBannerButton: Locator;
+
   constructor(protected readonly page: Page) {
     this.profileMenuButton = page.locator('button[aria-label="Open profile menu"]');
     this.logoutButton = page.locator('button:has-text("Logout"), button:has-text("Log out")');
     this.themeToggleButton = page.locator('button[aria-label="Toggle theme"]');
+
+    this.unverifiedBanner = page.locator('app-unverified-email-banner');
+    this.resendVerificationButton = page.locator('app-unverified-email-banner button:has-text("Resend Email")');
+    this.dismissBannerButton = page.locator('app-unverified-email-banner button[aria-label="Dismiss verification banner"]');
   }
 
   async goto(path: string): Promise<void> {

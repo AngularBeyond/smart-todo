@@ -114,6 +114,23 @@ describe('VerifyEmailStore', () => {
     );
   });
 
+  it('should not dispatch profileSynced event if user is not authenticated', () => {
+    appStoreMock.isAuthenticated.mockReturnValue(false);
+    appStoreMock.profile.mockReturnValue(null);
+
+    const mockSuccessResponse = {
+      success: true,
+      data: { message: 'Email verified successfully.' },
+    };
+    verifyServiceMock.verifyEmail.mockReturnValue(of(mockSuccessResponse));
+
+    store.verify('valid-token-123');
+
+    expect(verifyServiceMock.verifyEmail).toHaveBeenCalledWith('valid-token-123');
+    expect(store.status()).toBe('success');
+    expect(dispatcherMock.dispatch).not.toHaveBeenCalled();
+  });
+
   it('should handle verification API failure and set error state', () => {
     const errorResponse = new HttpErrorResponse({
       status: 400,
