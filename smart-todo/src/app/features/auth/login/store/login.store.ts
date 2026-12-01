@@ -35,6 +35,8 @@ export interface AuthSuccessPayload {
 const initialLoginState: LoginFeatureState = {
   showPassword: false,
   isLockedOut: false,
+  attemptsRemaining: null,
+  maxAttempts: 5,
 };
 
 export const LoginStore = signalStore(
@@ -52,7 +54,7 @@ export const LoginStore = signalStore(
         patchState(store, { showPassword: !store.showPassword() });
       },
       clearError(): void {
-        patchState(store, { isLockedOut: false }, setIdle());
+        patchState(store, { isLockedOut: false, attemptsRemaining: null }, setIdle());
       },
       login: rxMethod<LoginCredentials>(
         pipe(
@@ -61,7 +63,7 @@ export const LoginStore = signalStore(
             http.post<AuthSuccessPayload>('/api/v1/auth/login', credentials).pipe(
               tapResponse({
                 next: (response) => {
-                  patchState(store, { isLockedOut: false }, setFulfilled());
+                  patchState(store, { isLockedOut: false, attemptsRemaining: null }, setFulfilled());
                   if (response.data.requiresTwoFactor && response.data.preAuthToken) {
                     appStore.setPreAuthToken(response.data.preAuthToken);
                     void router.navigate(['/verify']);
@@ -79,7 +81,21 @@ export const LoginStore = signalStore(
                     (typeof error.error === 'string' ? error.error : null) ||
                     HTTP_ERROR_MESSAGES.UNKNOWN_ERROR;
                   const isLockedOut = error.status === 429 || /locked/i.test(message);
-                  patchState(store, { isLockedOut }, setError(message));
+                  const maxAttempts =
+                    typeof error.error?.maxAttempts === 'number'
+                      ? error.error.maxAttempts
+                      : store.maxAttempts();
+                  const attemptsRemaining = isLockedOut
+                    ? 0
+                    : typeof error.error?.attemptsRemaining === 'number'
+                      ? error.error.attemptsRemaining
+                      : null;
+
+                  patchState(
+                    store,
+                    { isLockedOut, attemptsRemaining, maxAttempts },
+                    setError(message),
+                  );
                 },
               }),
             ),

@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import {
@@ -54,6 +54,16 @@ export class LoginPage {
     'AG-UI contextual agent presence in Angular',
     'Safe A2UI action dispatching & rollbacks',
   ];
+
+  readonly attemptSteps = computed(() =>
+    Array.from({ length: this.store.maxAttempts() }, (_, i) => i + 1),
+  );
+
+  readonly failedAttempts = computed(() => {
+    const remaining = this.store.attemptsRemaining();
+    if (remaining === null) return 0;
+    return Math.max(0, this.store.maxAttempts() - remaining);
+  });
 
   handleSubmit(): void {
     if (this.loginForm.invalid) {

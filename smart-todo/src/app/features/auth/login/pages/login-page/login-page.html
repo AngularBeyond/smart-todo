@@ -61,6 +61,23 @@
               {{ store.isLockedOut() ? 'Account temporarily locked' : 'Sign-in failed' }}
             </h4>
             <p hlmAlertDescription>{{ errorMessage }}</p>
+            @if (store.attemptsRemaining() !== null) {
+              <div class="mt-2.5 flex flex-wrap items-center gap-2" data-testid="login-attempts-indicator">
+                <div class="flex items-center gap-1" aria-hidden="true">
+                  @for (step of attemptSteps(); track step) {
+                    <span
+                      class="h-1.5 w-4 transition-colors"
+                      [class.bg-destructive]="step <= failedAttempts()"
+                      [class.bg-destructive/20]="step > failedAttempts()"
+                    ></span>
+                  }
+                </div>
+                <span class="text-xs font-medium text-destructive">
+                  {{ store.attemptsRemaining() }} of {{ store.maxAttempts() }}
+                  {{ store.attemptsRemaining() === 1 ? 'attempt' : 'attempts' }} remaining
+                </span>
+              </div>
+            }
             @if (store.isLockedOut()) {
               <a
                 routerLink="/forgot-password"

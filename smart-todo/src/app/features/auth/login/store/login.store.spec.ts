@@ -119,10 +119,14 @@ describe('LoginStore', () => {
       expect(dispatcherMock.dispatch).not.toHaveBeenCalled();
     });
 
-    it('should capture backend error message on failure', () => {
+    it('should capture backend error message and remaining attempts metadata on failure', () => {
       const errorResponse = new HttpErrorResponse({
         status: 401,
-        error: { message: 'Invalid email or password.' },
+        error: {
+          message: 'Invalid email or password.',
+          attemptsRemaining: 3,
+          maxAttempts: 5,
+        },
       });
       httpServiceMock.post.mockReturnValue(throwError(() => errorResponse));
 
@@ -132,25 +136,33 @@ describe('LoginStore', () => {
       expect(store.isFulfilled()).toBe(false);
       expect(store.error()).toBe('Invalid email or password.');
       expect(store.isLockedOut()).toBe(false);
+      expect(store.attemptsRemaining()).toBe(3);
+      expect(store.maxAttempts()).toBe(5);
       expect(routerMock.navigate).not.toHaveBeenCalled();
     });
 
-    it('should mark account as locked out on 429 lockout response and reset on clearError', () => {
+    it('should mark account as locked out with 0 attempts remaining on 429 lockout response and reset on clearError', () => {
       const lockoutMessage =
         'Account is temporarily locked due to too many failed attempts. Please try again in 30 minutes.';
       const errorResponse = new HttpErrorResponse({
         status: 429,
-        error: { message: lockoutMessage },
+        error: {
+          message: lockoutMessage,
+          attemptsRemaining: 0,
+          maxAttempts: 5,
+        },
       });
       httpServiceMock.post.mockReturnValue(throwError(() => errorResponse));
 
       store.login({ email: 'locked@example.com', password: 'wrong' });
 
       expect(store.isLockedOut()).toBe(true);
+      expect(store.attemptsRemaining()).toBe(0);
       expect(store.error()).toBe(lockoutMessage);
 
       store.clearError();
       expect(store.isLockedOut()).toBe(false);
+      expect(store.attemptsRemaining()).toBeNull();
       expect(store.error()).toBeNull();
     });
 

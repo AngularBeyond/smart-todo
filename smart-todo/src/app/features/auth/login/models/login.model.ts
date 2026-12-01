@@ -6,4 +6,6 @@ export interface LoginCredentials {
 export interface LoginFeatureState {
   showPassword: boolean;
   isLockedOut: boolean;
+  attemptsRemaining: number | null;
+  maxAttempts: number;
 }
