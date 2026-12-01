@@ -1,9 +1,10 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { signal } from '@angular/core';
+import { of } from 'rxjs';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { Dispatcher, provideDispatcher } from '@ngrx/signals/events';
-import { AppStore, themeChanged } from '@core';
+import { AppStore, HttpService, themeChanged, UserProfile } from '@core';
 import { SettingsPage } from './settings-page';
 import { SettingsStore } from '../../store';
 
@@ -12,15 +13,36 @@ describe('SettingsPage', () => {
   let component: SettingsPage;
   let element: HTMLElement;
   let dispatcher: Dispatcher;
+  let httpServiceMock: { patch: ReturnType<typeof vi.fn> };
 
   const mockTheme = signal<'light' | 'dark'>('light');
+  const mockProfile = signal<UserProfile | null>({
+    id: 'user-1',
+    name: 'Jordan',
+    lastName: 'Davis',
+    email: 'jordan@example.com',
+    isEmailVerified: true,
+    isTwoFactorEnabled: false,
+  });
 
   const mockAppStore = {
     theme: mockTheme.asReadonly(),
+    profile: mockProfile.asReadonly(),
   };
 
   beforeEach(async () => {
     mockTheme.set('light');
+    mockProfile.set({
+      id: 'user-1',
+      name: 'Jordan',
+      lastName: 'Davis',
+      email: 'jordan@example.com',
+      isEmailVerified: true,
+      isTwoFactorEnabled: false,
+    });
+    httpServiceMock = {
+      patch: vi.fn().mockReturnValue(of({ success: true, data: { isTwoFactorEnabled: true } })),
+    };
 
     await TestBed.configureTestingModule({
       imports: [SettingsPage],
@@ -28,6 +50,7 @@ describe('SettingsPage', () => {
         provideRouter([]),
         provideDispatcher(),
         { provide: AppStore, useValue: mockAppStore },
+        { provide: HttpService, useValue: httpServiceMock },
         SettingsStore,
       ],
     }).compileComponents();
@@ -133,5 +156,23 @@ describe('SettingsPage', () => {
     expect(buttonTexts).not.toContain('Personal');
     expect(buttonTexts).not.toContain('10');
     expect(buttonTexts).not.toContain('Preferences saved');
+  });
+
+  it('should render account preferences card with 2FA Spartan switch and toggle 2FA via API', () => {
+    expect(element.textContent).toContain('Account preferences');
+    expect(element.textContent).toContain('Two-factor authentication');
+    expect(element.textContent).toContain('Require a 6-digit email verification code on sign-in');
+
+    const switchBtn = element.querySelector<HTMLButtonElement>('#switch-two-factor[role="switch"]');
+    expect(switchBtn).toBeTruthy();
+    expect(switchBtn?.getAttribute('aria-checked')).toBe('false');
+
+    switchBtn?.click();
+    fixture.detectChanges();
+
+    expect(httpServiceMock.patch).toHaveBeenCalledWith('/api/v1/auth/two-factor', {
+      enabled: true,
+    });
+    expect(switchBtn?.getAttribute('aria-checked')).toBe('true');
   });
 });

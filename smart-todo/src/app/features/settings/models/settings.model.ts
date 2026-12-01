@@ -6,3 +6,7 @@ export interface WorkspaceSettings {
   dailyTaskLimit: number;
   maxLists: number;
 }
+
+export interface ToggleTwoFactorResponseData {
+  isTwoFactorEnabled: boolean;
+}

@@ -5,6 +5,7 @@ import {
   LucideBell,
   LucideListTodo,
   LucideMoon,
+  LucideShieldCheck,
   LucideSlidersHorizontal,
   LucideSun,
 } from '@lucide/angular';
@@ -23,6 +24,7 @@ import { SettingsStore } from '../../store';
     LucideBell,
     LucideListTodo,
     LucideMoon,
+    LucideShieldCheck,
     LucideSlidersHorizontal,
     LucideSun,
     HlmBadge,

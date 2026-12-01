@@ -258,7 +258,7 @@ describe('AuthController', () => {
     it('should delegate to authService.toggleTwoFactor', async () => {
       authServiceMock.toggleTwoFactor.mockResolvedValue({ isTwoFactorEnabled: true });
 
-      const result = await controller.toggleTwoFactor('user-1', true);
+      const result = await controller.toggleTwoFactor('user-1', { enabled: true });
       expect(authServiceMock.toggleTwoFactor).toHaveBeenCalledWith('user-1', true);
       expect(result).toEqual({ isTwoFactorEnabled: true });
     });

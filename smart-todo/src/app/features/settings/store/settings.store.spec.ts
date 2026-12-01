@@ -1,18 +1,55 @@
 import { TestBed } from '@angular/core/testing';
+import { signal } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import { of, throwError } from 'rxjs';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { Dispatcher, provideDispatcher } from '@ngrx/signals/events';
-import { THEME_STORAGE_KEY, ThemeService, themeChanged } from '@core';
+import {
+  apiErrorOccurred,
+  apiSuccessOccurred,
+  AppStore,
+  HttpService,
+  profileSynced,
+  THEME_STORAGE_KEY,
+  ThemeService,
+  themeChanged,
+  UserProfile,
+} from '@core';
 import { SettingsStore } from './settings.store';
-import { DEFAULT_SETTINGS } from '../constants';
+import { DEFAULT_SETTINGS, SETTINGS_MESSAGES } from '../constants';
 
 describe('SettingsStore', () => {
   let store: InstanceType<typeof SettingsStore>;
   let dispatcher: Dispatcher;
+  let httpServiceMock: {
+    patch: ReturnType<typeof vi.fn>;
+  };
+  let mockProfileSignal: ReturnType<typeof signal<UserProfile | null>>;
+
+  const baseProfile: UserProfile = {
+    id: 'user-1',
+    name: 'Jordan',
+    lastName: 'Davis',
+    email: 'jordan@example.com',
+    isEmailVerified: true,
+    isTwoFactorEnabled: false,
+  };
 
   beforeEach(() => {
     localStorage.clear();
+    httpServiceMock = {
+      patch: vi.fn(),
+    };
+    mockProfileSignal = signal<UserProfile | null>(baseProfile);
+
     TestBed.configureTestingModule({
-      providers: [provideDispatcher(), SettingsStore, ThemeService],
+      providers: [
+        provideDispatcher(),
+        SettingsStore,
+        ThemeService,
+        { provide: HttpService, useValue: httpServiceMock },
+        { provide: AppStore, useValue: { profile: mockProfileSignal.asReadonly() } },
+      ],
     });
     dispatcher = TestBed.inject(Dispatcher);
     vi.spyOn(dispatcher, 'dispatch');
@@ -120,5 +157,67 @@ describe('SettingsStore', () => {
   it('should mark saved state', () => {
     store.markSaved();
     expect(store.saved()).toBe(true);
+  });
+
+  describe('two-factor authentication', () => {
+    it('should derive isTwoFactorEnabled from AppStore profile by default', () => {
+      expect(store.isTwoFactorEnabled()).toBe(false);
+
+      mockProfileSignal.set({ ...baseProfile, isTwoFactorEnabled: true });
+      expect(store.isTwoFactorEnabled()).toBe(true);
+    });
+
+    it('should enable 2FA via API, sync profile, and dispatch success notification', () => {
+      httpServiceMock.patch.mockReturnValue(
+        of({ success: true, data: { isTwoFactorEnabled: true } }),
+      );
+
+      store.toggleTwoFactor(true);
+
+      expect(httpServiceMock.patch).toHaveBeenCalledWith('/api/v1/auth/two-factor', {
+        enabled: true,
+      });
+      expect(store.isTwoFactorEnabled()).toBe(true);
+      expect(store.isFulfilled()).toBe(true);
+      expect(dispatcher.dispatch).toHaveBeenCalledWith(
+        profileSynced({
+          profile: { ...baseProfile, isTwoFactorEnabled: true },
+        }),
+      );
+      expect(dispatcher.dispatch).toHaveBeenCalledWith(
+        apiSuccessOccurred({ message: SETTINGS_MESSAGES.TWO_FACTOR_ENABLED }),
+      );
+    });
+
+    it('should disable 2FA via API and dispatch disabled notification', () => {
+      mockProfileSignal.set({ ...baseProfile, isTwoFactorEnabled: true });
+      httpServiceMock.patch.mockReturnValue(
+        of({ success: true, data: { isTwoFactorEnabled: false } }),
+      );
+
+      store.toggleTwoFactor(false);
+
+      expect(httpServiceMock.patch).toHaveBeenCalledWith('/api/v1/auth/two-factor', {
+        enabled: false,
+      });
+      expect(store.isTwoFactorEnabled()).toBe(false);
+      expect(dispatcher.dispatch).toHaveBeenCalledWith(
+        apiSuccessOccurred({ message: SETTINGS_MESSAGES.TWO_FACTOR_DISABLED }),
+      );
+    });
+
+    it('should revert optimistic toggle and dispatch error event on API failure', () => {
+      httpServiceMock.patch.mockReturnValue(
+        throwError(() => new HttpErrorResponse({ error: { message: 'Failed to update 2FA.' } })),
+      );
+
+      store.toggleTwoFactor(true);
+
+      expect(store.isTwoFactorEnabled()).toBe(false);
+      expect(store.error()).toBe('Failed to update 2FA.');
+      expect(dispatcher.dispatch).toHaveBeenCalledWith(
+        apiErrorOccurred({ message: 'Failed to update 2FA.' }),
+      );
+    });
   });
 });

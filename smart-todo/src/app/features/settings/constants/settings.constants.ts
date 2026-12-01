@@ -8,3 +8,8 @@ export const DEFAULT_SETTINGS: WorkspaceSettings = {
   dailyTaskLimit: 40,
   maxLists: 3,
 };
+
+export const SETTINGS_MESSAGES = {
+  TWO_FACTOR_ENABLED: 'Two-factor authentication has been enabled.',
+  TWO_FACTOR_DISABLED: 'Two-factor authentication has been disabled.',
+} as const;

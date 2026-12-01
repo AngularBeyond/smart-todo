@@ -11,6 +11,7 @@ import { ForgotPasswordDto } from './dto/forgot-password.dto.js';
 import { ResetPasswordDto } from './dto/reset-password.dto.js';
 import { VerifyTwoFactorDto } from './dto/verify-two-factor.dto.js';
 import { ResendTwoFactorDto } from './dto/resend-two-factor.dto.js';
+import { ToggleTwoFactorDto } from './dto/toggle-two-factor.dto.js';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard.js';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 
@@ -55,9 +56,9 @@ export class AuthController {
   @Patch('two-factor')
   async toggleTwoFactor(
     @CurrentUser('userId') userId: string,
-    @Body('enabled') enabled: boolean,
+    @Body() dto: ToggleTwoFactorDto,
   ): Promise<{ isTwoFactorEnabled: boolean }> {
-    return this.authService.toggleTwoFactor(userId, enabled);
+    return this.authService.toggleTwoFactor(userId, dto.enabled);
   }
 
   @Throttle({ auth: { limit: 10, ttl: 60000 } })
