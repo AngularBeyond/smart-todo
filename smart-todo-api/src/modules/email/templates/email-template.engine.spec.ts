@@ -83,7 +83,7 @@ describe('EmailTemplateEngine', () => {
   });
 
   describe('renderCtaButton', () => {
-    it('should render a sharp primary CTA button and secondary copy-paste link', () => {
+    it('should render a rounded primary CTA button and secondary copy-paste link', () => {
       const buttonHtml = engine.renderCtaButton({
         text: 'Confirm Email',
         url: 'https://smart-todo.net/verify?token=abc',
@@ -94,7 +94,7 @@ describe('EmailTemplateEngine', () => {
       expect(buttonHtml).toContain('https://smart-todo.net/verify?token=abc');
       expect(buttonHtml).toContain('Or copy and paste this link in your browser:');
       expect(buttonHtml).toContain(`bgcolor="${EMAIL_THEME.primary}"`);
-      expect(buttonHtml).toContain('border-radius: 0');
+      expect(buttonHtml).toContain('border-radius: 12px');
     });
 
     it('should omit secondary copy-paste link if not specified', () => {

@@ -26,8 +26,8 @@ export interface AlertBoxOptions {
 
 /**
  * Design tokens derived from the Smart Todo web application (`styles.css`).
- * Cards, badges, buttons, and alerts use sharp corners (border-radius: 0)
- * and flat 1px borders to match the in-app Profile, Settings, and Auth cards.
+ * Cards, badges, and alerts use sharp corners (border-radius: 0) with flat 1px
+ * borders, while CTA buttons use 12px rounded corners to match the in-app buttons.
  */
 export const EMAIL_THEME = {
   background: '#f8f9fc',
@@ -196,8 +196,8 @@ export class EmailTemplateEngine {
       <div style="margin: 24px 0;">
         <table role="presentation" border="0" cellpadding="0" cellspacing="0">
           <tr>
-            <td align="center" bgcolor="${EMAIL_THEME.primary}" style="border-radius: 0; background-color: ${EMAIL_THEME.primary};">
-              <a href="${escapedUrl}" target="_blank" style="display: inline-block; padding: 12px 24px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 14px; font-weight: 600; color: ${EMAIL_THEME.primaryForeground}; text-decoration: none; border-radius: 0; background-color: ${EMAIL_THEME.primary}; letter-spacing: -0.01em;">
+            <td align="center" bgcolor="${EMAIL_THEME.primary}" style="border-radius: 12px; background-color: ${EMAIL_THEME.primary};">
+              <a href="${escapedUrl}" target="_blank" style="display: inline-block; padding: 12px 24px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 14px; font-weight: 600; color: ${EMAIL_THEME.primaryForeground}; text-decoration: none; border-radius: 12px; background-color: ${EMAIL_THEME.primary}; letter-spacing: -0.01em;">
                 ${escapedText}
               </a>
             </td>
