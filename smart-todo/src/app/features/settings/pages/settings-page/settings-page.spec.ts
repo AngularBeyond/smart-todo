@@ -58,6 +58,24 @@ describe('SettingsPage', () => {
     expect(element.textContent).not.toContain('Account security');
   });
 
+  it('should render notifications Spartan switch and toggle notifications state when clicked', () => {
+    const switchBtn = element.querySelector<HTMLButtonElement>('#switch-notifications[role="switch"]');
+    expect(switchBtn).toBeTruthy();
+    expect(switchBtn?.getAttribute('aria-checked')).toBe('true');
+
+    switchBtn?.click();
+    fixture.detectChanges();
+
+    expect((component as any).store.settings().notifications).toBe(false);
+    expect(switchBtn?.getAttribute('aria-checked')).toBe('false');
+
+    switchBtn?.click();
+    fixture.detectChanges();
+
+    expect((component as any).store.settings().notifications).toBe(true);
+    expect(switchBtn?.getAttribute('aria-checked')).toBe('true');
+  });
+
   it('should render light and dark theme buttons', () => {
     const buttons = element.querySelectorAll<HTMLButtonElement>('button[type="button"]');
     const lightBtn = Array.from(buttons).find((b) => b.textContent?.includes('Light'));

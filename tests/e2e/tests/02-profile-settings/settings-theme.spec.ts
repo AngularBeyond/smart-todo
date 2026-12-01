@@ -74,7 +74,7 @@ test.describe('Settings & Theme Persistence E2E', () => {
     await expect(html).not.toHaveClass(/dark/);
   });
 
-  test('toggles workspace notification preference badge in settings page', async ({ page }) => {
+  test('toggles workspace notification preference switch in settings page', async ({ page }) => {
     const authPage = new AuthPage(page);
     const settingsPage = new SettingsPage(page);
     const user = generateUser('settings_notif');
@@ -86,16 +86,16 @@ test.describe('Settings & Theme Persistence E2E', () => {
     await settingsPage.gotoSettings();
 
     // Check initial state
-    const initialText = (await settingsPage.notificationsBadge.textContent())?.trim();
-    const expectedToggledText = initialText === 'On' ? 'Off' : 'On';
+    const initialChecked = await settingsPage.notificationsSwitch.getAttribute('aria-checked');
+    const expectedToggledChecked = initialChecked === 'true' ? 'false' : 'true';
 
     // Click to toggle
     await settingsPage.toggleNotifications();
-    await expect(settingsPage.notificationsBadge).toHaveText(expectedToggledText);
+    await expect(settingsPage.notificationsSwitch).toHaveAttribute('aria-checked', expectedToggledChecked);
 
     // Click again to toggle back
     await settingsPage.toggleNotifications();
-    await expect(settingsPage.notificationsBadge).toHaveText(initialText || 'Off');
+    await expect(settingsPage.notificationsSwitch).toHaveAttribute('aria-checked', initialChecked || 'false');
   });
 
   test('renders redesigned task defaults and verifies absence of privacy & security section', async ({ page }) => {

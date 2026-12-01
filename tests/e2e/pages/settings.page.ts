@@ -5,8 +5,7 @@ export class SettingsPage extends BasePage {
   readonly heading: Locator;
   readonly lightThemeButton: Locator;
   readonly darkThemeButton: Locator;
-  readonly notificationsButton: Locator;
-  readonly notificationsBadge: Locator;
+  readonly notificationsSwitch: Locator;
   readonly backToTasksLink: Locator;
   readonly workspacePreferencesCard: Locator;
   readonly taskDefaultsCard: Locator;
@@ -18,8 +17,7 @@ export class SettingsPage extends BasePage {
     this.heading = page.locator('h1:has-text("Settings")');
     this.lightThemeButton = page.locator('button:has-text("Light")');
     this.darkThemeButton = page.locator('button:has-text("Dark")');
-    this.notificationsButton = page.locator('button:has-text("Notifications")');
-    this.notificationsBadge = page.locator('button:has-text("Notifications") [hlmBadge]');
+    this.notificationsSwitch = page.locator('#switch-notifications[role="switch"]');
     this.backToTasksLink = page.locator('a:has-text("Back to tasks")');
     this.workspacePreferencesCard = page.locator('section:has-text("Workspace preferences")');
     this.taskDefaultsCard = page.locator('section:has-text("Task defaults")');
@@ -49,6 +47,6 @@ export class SettingsPage extends BasePage {
   }
 
   async toggleNotifications(): Promise<void> {
-    await this.notificationsButton.click();
+    await this.notificationsSwitch.click();
   }
 }

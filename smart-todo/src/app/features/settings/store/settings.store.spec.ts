@@ -41,6 +41,15 @@ describe('SettingsStore', () => {
     expect(store.settings().notifications).toBe(true);
   });
 
+  it('should set notifications flag directly', () => {
+    store.setNotifications(false);
+    expect(store.settings().notifications).toBe(false);
+    expect(store.saved()).toBe(true);
+
+    store.setNotifications(true);
+    expect(store.settings().notifications).toBe(true);
+  });
+
   it('should set appearance mode and dispatch themeChanged event', () => {
     store.setAppearance('dark');
     expect(store.settings().appearance).toBe('dark');

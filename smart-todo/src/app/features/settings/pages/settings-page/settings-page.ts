@@ -3,7 +3,6 @@ import { RouterLink } from '@angular/router';
 import {
   LucideArrowLeft,
   LucideBell,
-  LucideChevronRight,
   LucideListTodo,
   LucideMoon,
   LucideSlidersHorizontal,
@@ -13,6 +12,7 @@ import { Dispatcher } from '@ngrx/signals/events';
 import { AppStore, themeChanged } from '@core';
 import { HlmBadge } from '@spartan-ng/helm/badge';
 import { HlmSeparator } from '@spartan-ng/helm/separator';
+import { HlmSwitch } from '@spartan-ng/helm/switch';
 import { SettingsStore } from '../../store';
 
 @Component({
@@ -21,13 +21,13 @@ import { SettingsStore } from '../../store';
     RouterLink,
     LucideArrowLeft,
     LucideBell,
-    LucideChevronRight,
     LucideListTodo,
     LucideMoon,
     LucideSlidersHorizontal,
     LucideSun,
     HlmBadge,
     HlmSeparator,
+    HlmSwitch,
   ],
   providers: [SettingsStore],
   styleUrl: './settings-page.scss',

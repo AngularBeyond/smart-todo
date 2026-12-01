@@ -48,6 +48,15 @@ export const SettingsStore = signalStore(
           saved: true,
         });
       },
+      setNotifications(notifications: boolean): void {
+        patchState(store, {
+          settings: {
+            ...store.settings(),
+            notifications,
+          },
+          saved: true,
+        });
+      },
       setAppearance(appearance: 'light' | 'dark' | 'system'): void {
         patchState(store, {
           settings: {

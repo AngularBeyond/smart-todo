@@ -30,25 +30,25 @@
 
         <div class="flex flex-col">
           <!-- Notifications Option -->
-          <button
-            type="button"
-            (click)="store.toggleNotifications()"
-            class="flex items-center gap-3 py-3 text-left cursor-pointer transition-colors hover:bg-muted/40 rounded-sm -mx-2 px-2"
-          >
-            <span class="flex size-9 items-center justify-center bg-muted text-muted-foreground shrink-0">
-              <svg lucideBell class="size-4"></svg>
-            </span>
-            <span class="flex-1">
-              <span class="block text-sm font-medium">Notifications</span>
-              <span class="block text-xs text-muted-foreground"
-                >Reminders and daily progress updates</span
-              >
-            </span>
-            <span hlmBadge variant="secondary">{{
-              store.settings().notifications ? 'On' : 'Off'
-            }}</span>
-            <svg lucideChevronRight class="size-4 text-muted-foreground"></svg>
-          </button>
+          <div class="flex items-center justify-between gap-3 py-3">
+            <label for="switch-notifications" class="flex flex-1 cursor-pointer items-center gap-3">
+              <span class="flex size-9 items-center justify-center bg-muted text-muted-foreground shrink-0">
+                <svg lucideBell class="size-4"></svg>
+              </span>
+              <span class="flex-1">
+                <span class="block text-sm font-medium">Notifications</span>
+                <span class="block text-xs text-muted-foreground"
+                  >Reminders and daily progress updates</span
+                >
+              </span>
+            </label>
+            <hlm-switch
+              inputId="switch-notifications"
+              [checked]="store.settings().notifications"
+              (checkedChange)="store.setNotifications($event)"
+              aria-label="Toggle notifications"
+            />
+          </div>
 
           <div hlmSeparator class="my-3"></div>
 
