@@ -140,6 +140,8 @@ describe('PasswordResetTokenRepository', () => {
         passwordHash: 'new-hash-456',
         isEmailVerified: true,
         emailVerifiedAt: expect.any(Date),
+        failedLoginAttempts: 0,
+        lockedUntil: null,
       },
     });
     expect(mockPrisma.passwordResetToken.delete).toHaveBeenCalledWith({

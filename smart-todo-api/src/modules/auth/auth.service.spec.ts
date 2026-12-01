@@ -273,6 +273,69 @@ describe('AuthService', () => {
       }
       expect(cookieSpy).toHaveBeenCalledWith('refresh_token', expect.any(String), expect.any(Object));
     });
+
+    it('should increment failedLoginAttempts on invalid password', async () => {
+      const mockPasswordHash = await import('@node-rs/argon2').then((m) => m.hash('correctpass'));
+      prismaMock.user.findUnique.mockResolvedValue({
+        id: 'user-1',
+        email: 'jane@example.com',
+        passwordHash: mockPasswordHash,
+        failedLoginAttempts: 2,
+        lockedUntil: null,
+      });
+      prismaMock.user.update.mockResolvedValue({});
+
+      const resMock: any = { cookie: vi.fn() };
+      await expect(
+        service.login({ email: 'jane@example.com', password: 'wrongpassword' }, resMock),
+      ).rejects.toThrow('Invalid email or password.');
+
+      expect(prismaMock.user.update).toHaveBeenCalledWith({
+        where: { id: 'user-1' },
+        data: { failedLoginAttempts: 3 },
+      });
+    });
+
+    it('should lock account for 30 minutes on 5th consecutive failed password attempt', async () => {
+      const mockPasswordHash = await import('@node-rs/argon2').then((m) => m.hash('correctpass'));
+      prismaMock.user.findUnique.mockResolvedValue({
+        id: 'user-1',
+        email: 'jane@example.com',
+        passwordHash: mockPasswordHash,
+        failedLoginAttempts: 4,
+        lockedUntil: null,
+      });
+      prismaMock.user.update.mockResolvedValue({});
+
+      const resMock: any = { cookie: vi.fn() };
+      await expect(
+        service.login({ email: 'jane@example.com', password: 'wrongpassword' }, resMock),
+      ).rejects.toThrow('Account is temporarily locked due to too many failed attempts. Please try again in 30 minutes.');
+
+      expect(prismaMock.user.update).toHaveBeenCalledWith({
+        where: { id: 'user-1' },
+        data: {
+          failedLoginAttempts: 0,
+          lockedUntil: expect.any(Date),
+        },
+      });
+    });
+
+    it('should reject login while account lockedUntil is in the future', async () => {
+      const lockedUntil = new Date(Date.now() + 18 * 60 * 1000);
+      prismaMock.user.findUnique.mockResolvedValue({
+        id: 'user-1',
+        email: 'jane@example.com',
+        passwordHash: 'hash',
+        failedLoginAttempts: 0,
+        lockedUntil,
+      });
+
+      const resMock: any = { cookie: vi.fn() };
+      await expect(
+        service.login({ email: 'jane@example.com', password: 'password123' }, resMock),
+      ).rejects.toThrow(/Account is temporarily locked.*18 minutes/);
+    });
   });
 
   describe('refresh', () => {
@@ -684,9 +747,14 @@ describe('AuthService', () => {
         ).rejects.toThrow('Invalid verification code. 3 attempt(s) remaining.');
       });
 
-      it('should throw BadRequestException when max attempts exceeded', async () => {
+      it('should lock account for 30 minutes and throw 429 HttpException when max attempts exceeded', async () => {
         jwtMock.verifyAsync.mockResolvedValue({ sub: 'u-1', email: 'test@example.com', type: 'pre_auth' });
-        prismaMock.user.findUnique.mockResolvedValue({ id: 'u-1', email: 'test@example.com' });
+        prismaMock.user.findUnique.mockResolvedValue({
+          id: 'u-1',
+          email: 'test@example.com',
+          lockedUntil: null,
+        });
+        prismaMock.user.update.mockResolvedValue({});
         twoFactorServiceMock.verifyOtp.mockResolvedValue({
           success: false,
           reason: 'MAX_ATTEMPTS_EXCEEDED',
@@ -696,7 +764,29 @@ describe('AuthService', () => {
 
         await expect(
           service.verifyTwoFactor({ preAuthToken: 'valid-pre-token', otp: '000000' }, resMock),
-        ).rejects.toThrow('Too many invalid attempts. Please sign in again.');
+        ).rejects.toThrow('Too many invalid attempts. Your account has been locked for 30 minutes.');
+
+        expect(prismaMock.user.update).toHaveBeenCalledWith({
+          where: { id: 'u-1' },
+          data: {
+            failedLoginAttempts: 0,
+            lockedUntil: expect.any(Date),
+          },
+        });
+      });
+
+      it('should reject verifyTwoFactor when account is already locked', async () => {
+        jwtMock.verifyAsync.mockResolvedValue({ sub: 'u-1', email: 'test@example.com', type: 'pre_auth' });
+        prismaMock.user.findUnique.mockResolvedValue({
+          id: 'u-1',
+          email: 'test@example.com',
+          lockedUntil: new Date(Date.now() + 25 * 60 * 1000),
+        });
+        const resMock: any = { cookie: vi.fn() };
+
+        await expect(
+          service.verifyTwoFactor({ preAuthToken: 'valid-pre-token', otp: '123456' }, resMock),
+        ).rejects.toThrow(/Account is temporarily locked.*25 minutes/);
       });
 
       it('should successfully verify 2FA OTP, issue tokens, and return user payload', async () => {
@@ -744,6 +834,20 @@ describe('AuthService', () => {
     });
 
     describe('resendTwoFactor', () => {
+      it('should reject resendTwoFactor when account is locked', async () => {
+        jwtMock.verifyAsync.mockResolvedValue({ sub: 'u-1', email: 'test@example.com', type: 'pre_auth' });
+        prismaMock.user.findUnique.mockResolvedValue({
+          id: 'u-1',
+          email: 'test@example.com',
+          name: 'Jordan',
+          lockedUntil: new Date(Date.now() + 20 * 60 * 1000),
+        });
+
+        await expect(
+          service.resendTwoFactor({ preAuthToken: 'valid-pre-token' }),
+        ).rejects.toThrow(/Account is temporarily locked.*20 minutes/);
+      });
+
       it('should throw 429 HttpException when cooldown is still active', async () => {
         jwtMock.verifyAsync.mockResolvedValue({ sub: 'u-1', email: 'test@example.com', type: 'pre_auth' });
         prismaMock.user.findUnique.mockResolvedValue({ id: 'u-1', email: 'test@example.com', name: 'Jordan' });

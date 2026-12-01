@@ -59,6 +59,10 @@ export interface RefreshResult {
   accessToken: string;
 }
 
+export const MAX_FAILED_LOGIN_ATTEMPTS = 5;
+export const ACCOUNT_LOCKOUT_DURATION_MINUTES = 30;
+export const ACCOUNT_LOCKOUT_DURATION_MS = ACCOUNT_LOCKOUT_DURATION_MINUTES * 60 * 1000;
+
 @Injectable()
 export class AuthService {
   private readonly logger = new Logger(AuthService.name);
@@ -207,6 +211,31 @@ export class AuthService {
     };
   }
 
+  private assertAccountNotLocked(user: { lockedUntil?: Date | null }): void {
+    if (user.lockedUntil && user.lockedUntil.getTime() > Date.now()) {
+      const remainingMinutes = Math.max(
+        1,
+        Math.ceil((user.lockedUntil.getTime() - Date.now()) / 60000),
+      );
+      throw new HttpException(
+        `Account is temporarily locked due to too many failed attempts. Please try again in ${remainingMinutes} minute${remainingMinutes === 1 ? '' : 's'}.`,
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+  }
+
+  private async lockAccount(userId: string): Promise<Date> {
+    const lockedUntil = new Date(Date.now() + ACCOUNT_LOCKOUT_DURATION_MS);
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: {
+        failedLoginAttempts: 0,
+        lockedUntil,
+      },
+    });
+    return lockedUntil;
+  }
+
   async login(dto: LoginDto, res: Response): Promise<LoginResult> {
     const user = await this.prisma.user.findUnique({
       where: { email: dto.email },
@@ -216,12 +245,35 @@ export class AuthService {
       throw new UnauthorizedException('Invalid email or password.');
     }
 
+    this.assertAccountNotLocked(user);
+
     const isPasswordValid = await argon2.verify(user.passwordHash, dto.password);
     if (!isPasswordValid) {
+      const nextAttempts = (user.failedLoginAttempts ?? 0) + 1;
+      if (nextAttempts >= MAX_FAILED_LOGIN_ATTEMPTS) {
+        await this.lockAccount(user.id);
+        throw new HttpException(
+          `Account is temporarily locked due to too many failed attempts. Please try again in ${ACCOUNT_LOCKOUT_DURATION_MINUTES} minutes.`,
+          HttpStatus.TOO_MANY_REQUESTS,
+        );
+      }
+
+      await this.prisma.user.update({
+        where: { id: user.id },
+        data: { failedLoginAttempts: nextAttempts },
+      });
+
       throw new UnauthorizedException('Invalid email or password.');
     }
 
     if (user.isTwoFactorEnabled) {
+      if ((user.failedLoginAttempts ?? 0) > 0 || user.lockedUntil) {
+        await this.prisma.user.update({
+          where: { id: user.id },
+          data: { failedLoginAttempts: 0, lockedUntil: null },
+        });
+      }
+
       const preAuthToken = await this.jwtService.signAsync(
         { sub: user.id, email: user.email, type: 'pre_auth' },
         { expiresIn: '10m' },
@@ -246,7 +298,11 @@ export class AuthService {
     await this.prisma.$transaction(async (tx) => {
       await tx.user.update({
         where: { id: user.id },
-        data: { lastLoginAt: new Date() },
+        data: {
+          lastLoginAt: new Date(),
+          failedLoginAttempts: 0,
+          lockedUntil: null,
+        },
       });
 
       await tx.refreshToken.create({
@@ -309,11 +365,17 @@ export class AuthService {
       throw new UnauthorizedException('User not found.');
     }
 
+    this.assertAccountNotLocked(user);
+
     const verificationResult = await this.twoFactorService.verifyOtp(user.id, dto.otp);
 
     if (!verificationResult.success) {
       if (verificationResult.reason === 'MAX_ATTEMPTS_EXCEEDED') {
-        throw new BadRequestException('Too many invalid attempts. Please sign in again.');
+        await this.lockAccount(user.id);
+        throw new HttpException(
+          `Too many invalid attempts. Your account has been locked for ${ACCOUNT_LOCKOUT_DURATION_MINUTES} minutes.`,
+          HttpStatus.TOO_MANY_REQUESTS,
+        );
       }
       if (verificationResult.reason === 'EXPIRED_OR_NOT_FOUND') {
         throw new BadRequestException('Verification code has expired. Please request a new one.');
@@ -330,7 +392,11 @@ export class AuthService {
     await this.prisma.$transaction(async (tx) => {
       await tx.user.update({
         where: { id: user.id },
-        data: { lastLoginAt: new Date() },
+        data: {
+          lastLoginAt: new Date(),
+          failedLoginAttempts: 0,
+          lockedUntil: null,
+        },
       });
 
       await tx.refreshToken.create({
@@ -370,6 +436,8 @@ export class AuthService {
     if (!user) {
       throw new UnauthorizedException('User not found.');
     }
+
+    this.assertAccountNotLocked(user);
 
     const activeCode = await this.twoFactorCodeRepo.findActiveCodeByUserId(user.id);
     if (activeCode) {

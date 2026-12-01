@@ -92,6 +92,8 @@ export class PasswordResetTokenRepository {
           passwordHash: newPasswordHash,
           isEmailVerified: true,
           emailVerifiedAt: new Date(),
+          failedLoginAttempts: 0,
+          lockedUntil: null,
         },
       }),
       this.prisma.passwordResetToken.delete({
