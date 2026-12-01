@@ -144,11 +144,13 @@ export const TwoFactorStore = signalStore(
                       HTTP_ERROR_MESSAGES.UNKNOWN_ERROR;
 
                     let remaining = store.attemptsRemaining();
-                    if (typeof error.error?.attemptsRemaining === 'number') {
+                    if (error.status === 429 || /locked/i.test(message)) {
+                      remaining = 0;
+                    } else if (typeof error.error?.attemptsRemaining === 'number') {
                       remaining = error.error.attemptsRemaining;
                     } else {
                       const match = message.match(
-                        /(\d+)\s+attempts?\s+remaining/i,
+                        /(\d+)\s+attempt(?:\(s\)|s)?\s+remaining/i,
                       );
                       if (match) {
                         remaining = parseInt(match[1], 10);
@@ -195,6 +197,10 @@ export const TwoFactorStore = signalStore(
                     patchState(store, setError(message), {
                       cooldownSeconds: remaining,
                       isCountingDown: true,
+                    });
+                  } else if (/locked/i.test(message)) {
+                    patchState(store, setError(message), {
+                      attemptsRemaining: 0,
                     });
                   } else {
                     patchState(store, setError(message));

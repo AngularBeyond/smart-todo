@@ -162,7 +162,7 @@ describe('TwoFactorStore', () => {
     it('should handle verification failure with attempts remaining parsed from message', () => {
       const errorResponse = new HttpErrorResponse({
         status: 400,
-        error: { message: 'Invalid authentication code. 4 attempts remaining.' },
+        error: { message: 'Invalid verification code. 3 attempt(s) remaining.' },
       });
       twoFactorServiceMock.verifyTwoFactor.mockReturnValue(throwError(() => errorResponse));
       store.pasteDigits('000000');
@@ -171,9 +171,27 @@ describe('TwoFactorStore', () => {
 
       expect(store.isPending()).toBe(false);
       expect(store.isFulfilled()).toBe(false);
-      expect(store.error()).toBe('Invalid authentication code. 4 attempts remaining.');
-      expect(store.attemptsRemaining()).toBe(4);
+      expect(store.error()).toBe('Invalid verification code. 3 attempt(s) remaining.');
+      expect(store.attemptsRemaining()).toBe(3);
       expect(routerMock.navigate).not.toHaveBeenCalled();
+    });
+
+    it('should set attemptsRemaining to 0 on 429 account lockout response', () => {
+      const errorResponse = new HttpErrorResponse({
+        status: 429,
+        error: {
+          message: 'Too many invalid attempts. Your account has been locked for 30 minutes.',
+        },
+      });
+      twoFactorServiceMock.verifyTwoFactor.mockReturnValue(throwError(() => errorResponse));
+      store.pasteDigits('000000');
+
+      store.verify({ preAuthToken: 'pre-auth-token-123' });
+
+      expect(store.error()).toBe(
+        'Too many invalid attempts. Your account has been locked for 30 minutes.',
+      );
+      expect(store.attemptsRemaining()).toBe(0);
     });
 
     it('should fallback to UNKNOWN_ERROR if server error is empty', () => {
