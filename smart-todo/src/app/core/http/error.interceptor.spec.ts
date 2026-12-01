@@ -175,13 +175,29 @@ describe('errorInterceptor', () => {
   });
 
   it('should NOT dispatch userLogout or apiErrorOccurred on 401 for public auth login endpoint', () => {
+    let actualError: HttpErrorResponse | undefined;
+
     httpClient.post('/api/v1/auth/login', {}).subscribe({
-      error: () => {},
+      error: (err: HttpErrorResponse) => {
+        actualError = err;
+      },
     });
 
     const req = httpMock.expectOne('/api/v1/auth/login');
-    req.flush({ message: 'Invalid credentials' }, { status: 401, statusText: 'Unauthorized' });
+    req.flush(
+      {
+        message: 'Invalid email or password.',
+        attemptsRemaining: 3,
+        maxAttempts: 5,
+      },
+      { status: 401, statusText: 'Unauthorized' },
+    );
 
+    expect(actualError?.error).toEqual({
+      message: 'Invalid email or password.',
+      attemptsRemaining: 3,
+      maxAttempts: 5,
+    });
     expect(dispatcher.dispatch).not.toHaveBeenCalled();
   });
 });

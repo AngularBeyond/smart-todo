@@ -69,10 +69,19 @@ function handleUnauthorized(url: string, dispatcher: Dispatcher): void {
 }
 
 function createNormalizedError(error: HttpErrorResponse, message: string): HttpErrorResponse {
+  const payload: Record<string, unknown> = { message };
+  if (error.error && typeof error.error === 'object') {
+    const original = error.error as Record<string, unknown>;
+    if (typeof original['attemptsRemaining'] === 'number') {
+      payload['attemptsRemaining'] = original['attemptsRemaining'];
+    }
+    if (typeof original['maxAttempts'] === 'number') {
+      payload['maxAttempts'] = original['maxAttempts'];
+    }
+  }
+
   return new HttpErrorResponse({
-    error: {
-      message,
-    },
+    error: payload,
     headers: error.headers,
     status: error.status,
     statusText: error.statusText,
