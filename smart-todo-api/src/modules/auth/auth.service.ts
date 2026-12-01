@@ -253,7 +253,11 @@ export class AuthService {
       if (nextAttempts >= MAX_FAILED_LOGIN_ATTEMPTS) {
         await this.lockAccount(user.id);
         throw new HttpException(
-          `Account is temporarily locked due to too many failed attempts. Please try again in ${ACCOUNT_LOCKOUT_DURATION_MINUTES} minutes.`,
+          {
+            message: `Account is temporarily locked due to too many failed attempts. Please try again in ${ACCOUNT_LOCKOUT_DURATION_MINUTES} minutes.`,
+            attemptsRemaining: 0,
+            maxAttempts: MAX_FAILED_LOGIN_ATTEMPTS,
+          },
           HttpStatus.TOO_MANY_REQUESTS,
         );
       }
@@ -263,7 +267,12 @@ export class AuthService {
         data: { failedLoginAttempts: nextAttempts },
       });
 
-      throw new UnauthorizedException('Invalid email or password.');
+      const attemptsRemaining = MAX_FAILED_LOGIN_ATTEMPTS - nextAttempts;
+      throw new UnauthorizedException({
+        message: 'Invalid email or password.',
+        attemptsRemaining,
+        maxAttempts: MAX_FAILED_LOGIN_ATTEMPTS,
+      });
     }
 
     if (user.isTwoFactorEnabled) {

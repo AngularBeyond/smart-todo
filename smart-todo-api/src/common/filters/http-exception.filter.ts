@@ -13,6 +13,8 @@ export interface ApiErrorResponse {
   statusCode: number;
   errorCode: string;
   message: string | string[];
+  attemptsRemaining?: number;
+  maxAttempts?: number;
   timestamp: string;
   path: string;
 }
@@ -33,6 +35,8 @@ export class GlobalHttpExceptionFilter implements ExceptionFilter {
 
     let errorCode = 'INTERNAL_SERVER_ERROR';
     let message: string | string[] = 'Internal server error';
+    let attemptsRemaining: number | undefined;
+    let maxAttempts: number | undefined;
 
     if (exception instanceof HttpException) {
       const res = exception.getResponse();
@@ -47,6 +51,12 @@ export class GlobalHttpExceptionFilter implements ExceptionFilter {
           (errorPayload['error'] as string)?.toUpperCase().replace(/\s+/g, '_') ||
           (errorPayload['errorCode'] as string) ||
           exception.name.toUpperCase().replace(/\s+/g, '_');
+        if (typeof errorPayload['attemptsRemaining'] === 'number') {
+          attemptsRemaining = errorPayload['attemptsRemaining'];
+        }
+        if (typeof errorPayload['maxAttempts'] === 'number') {
+          maxAttempts = errorPayload['maxAttempts'];
+        }
       }
     } else if (exception instanceof Error) {
       this.logger.error(
@@ -60,6 +70,8 @@ export class GlobalHttpExceptionFilter implements ExceptionFilter {
       statusCode: status,
       errorCode,
       message,
+      ...(attemptsRemaining !== undefined ? { attemptsRemaining } : {}),
+      ...(maxAttempts !== undefined ? { maxAttempts } : {}),
       timestamp: new Date().toISOString(),
       path: request?.url || '',
     };

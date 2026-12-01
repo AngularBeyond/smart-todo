@@ -286,9 +286,18 @@ describe('AuthService', () => {
       prismaMock.user.update.mockResolvedValue({});
 
       const resMock: any = { cookie: vi.fn() };
-      await expect(
-        service.login({ email: 'jane@example.com', password: 'wrongpassword' }, resMock),
-      ).rejects.toThrow('Invalid email or password.');
+      let caughtError: any;
+      try {
+        await service.login({ email: 'jane@example.com', password: 'wrongpassword' }, resMock);
+      } catch (err) {
+        caughtError = err;
+      }
+
+      expect(caughtError?.getResponse()).toEqual({
+        message: 'Invalid email or password.',
+        attemptsRemaining: 2,
+        maxAttempts: 5,
+      });
 
       expect(prismaMock.user.update).toHaveBeenCalledWith({
         where: { id: 'user-1' },
