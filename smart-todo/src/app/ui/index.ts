@@ -14,4 +14,5 @@ export * from './spartan-ui/sonner';
 export * from './spartan-ui/pagination';
 export * from './spartan-ui/alert';
 export * from './spartan-ui/sheet';
+export * from './components';
 export * from './directives';
