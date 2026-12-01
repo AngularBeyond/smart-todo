@@ -50,13 +50,18 @@
         </a>
       </div>
 
-      <div class="rounded-xl border border-border bg-card p-6 shadow-sm sm:p-8">
-        <div class="mb-6 flex size-12 items-center justify-center rounded-full bg-primary/10 text-primary">
-          <svg lucideShieldCheck class="size-6"></svg>
+      <div class="border border-border bg-card p-6 sm:p-8">
+        <div class="mb-6 flex items-center gap-3">
+          <span class="flex size-9 items-center justify-center bg-primary/10 text-primary shrink-0">
+            <svg lucideShieldCheck class="size-4"></svg>
+          </span>
+          <div>
+            <h1 class="text-xl font-semibold tracking-tight text-foreground">Two-Factor Authentication</h1>
+            <p class="text-xs text-muted-foreground">Security code verification</p>
+          </div>
         </div>
 
-        <h1 class="text-2xl font-semibold tracking-tight text-foreground">Two-Factor Authentication</h1>
-        <p class="mt-2 text-sm leading-relaxed text-muted-foreground">
+        <p class="text-sm leading-relaxed text-muted-foreground">
           Enter the 6-digit numeric verification code sent to your email to complete authentication.
         </p>
 

@@ -51,12 +51,17 @@
 
       <!-- State 1: Verifying / Loading -->
       @if (store.isVerifying()) {
-        <div class="text-center py-8">
-          <div class="mx-auto flex size-14 items-center justify-center rounded-full bg-primary/10 text-primary mb-6">
-            <svg lucideLoader2 class="size-7 animate-spin"></svg>
+        <div class="border border-border bg-card p-6 sm:p-8">
+          <div class="mb-6 flex items-center gap-3">
+            <span class="flex size-9 items-center justify-center bg-primary/10 text-primary shrink-0">
+              <svg lucideLoader2 class="size-4 animate-spin"></svg>
+            </span>
+            <div>
+              <h2 class="text-xl font-semibold tracking-tight">Verifying your email</h2>
+              <p class="text-xs text-muted-foreground">Validating security token</p>
+            </div>
           </div>
-          <h2 class="text-2xl font-semibold tracking-tight">Verifying your email</h2>
-          <p class="mt-2 text-sm text-muted-foreground">
+          <p class="text-sm text-muted-foreground">
             Please wait a moment while we validate your security verification token...
           </p>
         </div>
@@ -64,12 +69,17 @@
 
       <!-- State 2: Success -->
       @else if (store.isSuccess()) {
-        <div class="text-center py-6">
-          <div class="mx-auto flex size-14 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 mb-6">
-            <svg lucideCheck class="size-7"></svg>
+        <div class="border border-border bg-card p-6 sm:p-8">
+          <div class="mb-6 flex items-center gap-3">
+            <span class="flex size-9 items-center justify-center bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 shrink-0">
+              <svg lucideCheck class="size-4"></svg>
+            </span>
+            <div>
+              <h2 class="text-xl font-semibold tracking-tight text-foreground">Email verified!</h2>
+              <p class="text-xs text-muted-foreground">Account confirmed</p>
+            </div>
           </div>
-          <h2 class="text-2xl font-semibold tracking-tight text-foreground">Email verified!</h2>
-          <p class="mt-2 text-sm text-muted-foreground">
+          <p class="text-sm text-muted-foreground">
             {{ store.successMessage() || 'Your email address has been successfully verified.' }}
           </p>
 
@@ -99,12 +109,17 @@
 
       <!-- State 3: Error / Invalid Token -->
       @else if (store.isError()) {
-        <div class="text-center py-6">
-          <div class="mx-auto flex size-14 items-center justify-center rounded-full bg-destructive/10 text-destructive mb-6">
-            <svg lucideCircleAlert class="size-7"></svg>
+        <div class="border border-border bg-card p-6 sm:p-8">
+          <div class="mb-6 flex items-center gap-3">
+            <span class="flex size-9 items-center justify-center bg-destructive/10 text-destructive shrink-0">
+              <svg lucideCircleAlert class="size-4"></svg>
+            </span>
+            <div>
+              <h2 class="text-xl font-semibold tracking-tight text-foreground">Verification failed</h2>
+              <p class="text-xs text-muted-foreground">Security verification issue</p>
+            </div>
           </div>
-          <h2 class="text-2xl font-semibold tracking-tight text-foreground">Verification failed</h2>
-          <p class="mt-2 text-sm text-muted-foreground">
+          <p class="text-sm text-muted-foreground">
             {{ store.errorMessage() || 'The verification link is invalid, malformed, or has expired.' }}
           </p>
 

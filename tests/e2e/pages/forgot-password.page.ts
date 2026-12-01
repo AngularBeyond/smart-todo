@@ -17,7 +17,7 @@ export class ForgotPasswordPage extends BasePage {
     this.submitButton = page.getByRole('button', { name: /Send reset link|Sending reset link/i });
     this.errorAlert = page.locator('[hlmAlert]');
     this.confirmationHeading = page.getByRole('heading', { name: 'Check your email' });
-    this.confirmationCard = page.locator('div:has(> h2:has-text("Check your email"))');
+    this.confirmationCard = page.locator('div.border.border-border:has(h2:has-text("Check your email"))');
     this.backToSignInLink = page.getByRole('link', { name: /Back to sign in/i });
     this.tryAnotherAddressButton = page.getByRole('button', { name: /Try another address/i });
   }
