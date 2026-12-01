@@ -16,6 +16,7 @@ import {
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmInput } from '@spartan-ng/helm/input';
 import { HlmAlertImports } from '@spartan-ng/helm/alert';
+import { PasswordStrengthMeterComponent } from '@ui';
 import { ResetPasswordStore } from '../../store/reset-password.store';
 import { calculatePasswordStrength } from '../../pure-functions/password-strength';
 
@@ -36,6 +37,7 @@ import { calculatePasswordStrength } from '../../pure-functions/password-strengt
     HlmButton,
     HlmInput,
     HlmAlertImports,
+    PasswordStrengthMeterComponent,
   ],
   providers: [ResetPasswordStore],
   styleUrl: './reset-password-page.scss',
@@ -69,7 +71,7 @@ export class ResetPasswordPage {
     },
   );
 
-  private readonly passwordValue = toSignal(this.passwordControl.valueChanges, {
+  protected readonly passwordValue = toSignal(this.passwordControl.valueChanges, {
     initialValue: '',
   });
 

@@ -153,6 +153,7 @@
               }
             </button>
           </div>
+          <app-password-strength-meter [password]="registerModel().password" />
           @if (registerForm.password().touched() && registerForm.password().errors().length > 0) {
             <p class="text-xs text-destructive">{{ registerForm.password().errors()[0].message }}</p>
           }

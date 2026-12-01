@@ -228,4 +228,21 @@ describe('RegisterPage with Signal Forms', () => {
 
     expect(submitBtn?.disabled).toBe(false);
   });
+
+  it('should render live password strength meter as user enters a password', async () => {
+    expect(element.querySelector('[data-testid="password-strength-meter"]')).toBeNull();
+
+    component.registerModel.update((m) => ({ ...m, password: 'weak' }));
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(element.querySelector('[data-testid="password-strength-meter"]')).toBeTruthy();
+    expect(element.textContent).toContain('Password strength:');
+
+    component.registerModel.update((m) => ({ ...m, password: 'StrongPass123!' }));
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(element.textContent).toContain('Strong');
+  });
 });

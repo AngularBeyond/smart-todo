@@ -20,6 +20,7 @@ import {
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmInput } from '@spartan-ng/helm/input';
 import { HlmAlertImports } from '@spartan-ng/helm/alert';
+import { PasswordStrengthMeterComponent } from '@ui';
 import { RegisterStore } from '../../store/register.store';
 import { INITIAL_REGISTER_FEATURES } from '../../constants';
 
@@ -38,6 +39,7 @@ import { INITIAL_REGISTER_FEATURES } from '../../constants';
     HlmButton,
     HlmInput,
     HlmAlertImports,
+    PasswordStrengthMeterComponent,
   ],
   providers: [RegisterStore],
   styleUrl: './register-page.scss',
