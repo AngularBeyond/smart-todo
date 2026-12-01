@@ -378,12 +378,15 @@ describe('AuthService', () => {
   });
 
   describe('changePassword', () => {
-    it('should throw BadRequestException if current password does not match', async () => {
+    it('should increment failedLoginAttempts and throw BadRequestException if current password does not match', async () => {
       const mockPasswordHash = await import('@node-rs/argon2').then((m) => m.hash('correctpassword'));
       prismaMock.user.findUnique.mockResolvedValue({
         id: 'user-1',
         passwordHash: mockPasswordHash,
+        failedLoginAttempts: 1,
+        lockedUntil: null,
       });
+      prismaMock.user.update.mockResolvedValue({});
 
       const resMock: any = { cookie: vi.fn() };
       await expect(
@@ -392,7 +395,60 @@ describe('AuthService', () => {
           { currentPassword: 'wrongpassword', newPassword: 'newsecurepass' },
           resMock,
         ),
-      ).rejects.toThrow();
+      ).rejects.toThrow('Current password is incorrect. 3 attempt(s) remaining.');
+
+      expect(prismaMock.user.update).toHaveBeenCalledWith({
+        where: { id: 'user-1' },
+        data: { failedLoginAttempts: 2 },
+      });
+    });
+
+    it('should lock account for 30 minutes on 5th consecutive wrong current password', async () => {
+      const mockPasswordHash = await import('@node-rs/argon2').then((m) => m.hash('correctpassword'));
+      prismaMock.user.findUnique.mockResolvedValue({
+        id: 'user-1',
+        passwordHash: mockPasswordHash,
+        failedLoginAttempts: 4,
+        lockedUntil: null,
+      });
+      prismaMock.user.update.mockResolvedValue({});
+
+      const resMock: any = { cookie: vi.fn() };
+      await expect(
+        service.changePassword(
+          'user-1',
+          { currentPassword: 'wrongpassword', newPassword: 'newsecurepass' },
+          resMock,
+        ),
+      ).rejects.toThrow(
+        'Account is temporarily locked due to too many failed attempts. Please try again in 30 minutes.',
+      );
+
+      expect(prismaMock.user.update).toHaveBeenCalledWith({
+        where: { id: 'user-1' },
+        data: {
+          failedLoginAttempts: 0,
+          lockedUntil: expect.any(Date),
+        },
+      });
+    });
+
+    it('should reject changePassword while account is locked', async () => {
+      prismaMock.user.findUnique.mockResolvedValue({
+        id: 'user-1',
+        passwordHash: 'hash',
+        failedLoginAttempts: 0,
+        lockedUntil: new Date(Date.now() + 15 * 60 * 1000),
+      });
+
+      const resMock: any = { cookie: vi.fn() };
+      await expect(
+        service.changePassword(
+          'user-1',
+          { currentPassword: 'any', newPassword: 'newsecurepass' },
+          resMock,
+        ),
+      ).rejects.toThrow(/Account is temporarily locked.*15 minutes/);
     });
 
     it('should update password hash, revoke tokens, set cookie, and return new access token', async () => {

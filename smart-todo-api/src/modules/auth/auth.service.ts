@@ -531,9 +531,28 @@ export class AuthService {
       throw new UnauthorizedException('User not found.');
     }
 
+    this.assertAccountNotLocked(user);
+
     const isCurrentValid = await argon2.verify(user.passwordHash, dto.currentPassword);
     if (!isCurrentValid) {
-      throw new BadRequestException('Current password is incorrect.');
+      const nextAttempts = (user.failedLoginAttempts ?? 0) + 1;
+      if (nextAttempts >= MAX_FAILED_LOGIN_ATTEMPTS) {
+        await this.lockAccount(user.id);
+        throw new HttpException(
+          `Account is temporarily locked due to too many failed attempts. Please try again in ${ACCOUNT_LOCKOUT_DURATION_MINUTES} minutes.`,
+          HttpStatus.TOO_MANY_REQUESTS,
+        );
+      }
+
+      await this.prisma.user.update({
+        where: { id: user.id },
+        data: { failedLoginAttempts: nextAttempts },
+      });
+
+      const attemptsRemaining = MAX_FAILED_LOGIN_ATTEMPTS - nextAttempts;
+      throw new BadRequestException(
+        `Current password is incorrect. ${attemptsRemaining} attempt(s) remaining.`,
+      );
     }
 
     const newPasswordHash = await argon2.hash(dto.newPassword);
@@ -544,7 +563,11 @@ export class AuthService {
     await this.prisma.$transaction(async (tx) => {
       await tx.user.update({
         where: { id: userId },
-        data: { passwordHash: newPasswordHash },
+        data: {
+          passwordHash: newPasswordHash,
+          failedLoginAttempts: 0,
+          lockedUntil: null,
+        },
       });
 
       await tx.refreshToken.updateMany({
