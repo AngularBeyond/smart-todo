@@ -32,10 +32,11 @@ We adopted a **three-layer, defense-in-depth rate limiting and brute-force prote
   - `ACCOUNT_LOCKOUT_DURATION_MINUTES = 30`
 - Enforced `assertAccountNotLocked()` before credential or OTP verification across:
   - `POST /api/v1/auth/login`
+  - `PATCH /api/v1/auth/change-password`
   - `POST /api/v1/auth/verify-2fa`
   - `POST /api/v1/auth/resend-2fa`
 - **Lockout Triggers**:
-  - **Login password failures**: Each wrong password increments `failed_login_attempts`. On the 5th consecutive failure, the service sets `locked_until = now + 30 minutes`, resets `failed_login_attempts = 0`, and responds with HTTP `429 Too Many Requests`.
+  - **Login & Change-Password failures**: Each wrong password (or wrong current password in `change-password`) increments `failed_login_attempts`. On the 5th consecutive failure, the service sets `locked_until = now + 30 minutes`, resets `failed_login_attempts = 0`, and responds with HTTP `429 Too Many Requests`.
   - **2FA OTP failures**: On the 5th invalid OTP (`MAX_ATTEMPTS_EXCEEDED`), the OTP record is deleted, `locked_until = now + 30 minutes` is persisted on the `User` row, and HTTP `429 Too Many Requests` is returned.
 - **Lockout Responses & Recovery**:
   - While `locked_until > now`, all login, 2FA verification, and 2FA resend requests are rejected immediately with HTTP `429` and the exact remaining lockout duration in minutes.

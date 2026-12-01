@@ -57,8 +57,18 @@
         <div hlmAlert variant="destructive" class="mb-6 flex items-start gap-3">
           <svg lucideCircleAlert class="size-4 shrink-0 mt-0.5 text-destructive"></svg>
           <div class="flex-1">
-            <h4 hlmAlertTitle>Sign-in failed</h4>
+            <h4 hlmAlertTitle>
+              {{ store.isLockedOut() ? 'Account temporarily locked' : 'Sign-in failed' }}
+            </h4>
             <p hlmAlertDescription>{{ errorMessage }}</p>
+            @if (store.isLockedOut()) {
+              <a
+                routerLink="/forgot-password"
+                class="mt-2 inline-block text-xs font-medium underline underline-offset-4"
+              >
+                Reset your password to unlock immediately
+              </a>
+            }
           </div>
           <button
             type="button"

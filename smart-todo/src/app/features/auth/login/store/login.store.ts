@@ -34,6 +34,7 @@ export interface AuthSuccessPayload {
 
 const initialLoginState: LoginFeatureState = {
   showPassword: false,
+  isLockedOut: false,
 };
 
 export const LoginStore = signalStore(
@@ -51,16 +52,16 @@ export const LoginStore = signalStore(
         patchState(store, { showPassword: !store.showPassword() });
       },
       clearError(): void {
-        patchState(store, setIdle());
+        patchState(store, { isLockedOut: false }, setIdle());
       },
       login: rxMethod<LoginCredentials>(
         pipe(
-          tap(() => patchState(store, setPending())),
+          tap(() => patchState(store, { isLockedOut: false }, setPending())),
           switchMap((credentials) =>
             http.post<AuthSuccessPayload>('/api/v1/auth/login', credentials).pipe(
               tapResponse({
                 next: (response) => {
-                  patchState(store, setFulfilled());
+                  patchState(store, { isLockedOut: false }, setFulfilled());
                   if (response.data.requiresTwoFactor && response.data.preAuthToken) {
                     appStore.setPreAuthToken(response.data.preAuthToken);
                     void router.navigate(['/verify']);
@@ -77,7 +78,8 @@ export const LoginStore = signalStore(
                     error.error?.message ||
                     (typeof error.error === 'string' ? error.error : null) ||
                     HTTP_ERROR_MESSAGES.UNKNOWN_ERROR;
-                  patchState(store, setError(message));
+                  const isLockedOut = error.status === 429 || /locked/i.test(message);
+                  patchState(store, { isLockedOut }, setError(message));
                 },
               }),
             ),

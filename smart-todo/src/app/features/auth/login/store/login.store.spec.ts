@@ -131,7 +131,27 @@ describe('LoginStore', () => {
       expect(store.isPending()).toBe(false);
       expect(store.isFulfilled()).toBe(false);
       expect(store.error()).toBe('Invalid email or password.');
+      expect(store.isLockedOut()).toBe(false);
       expect(routerMock.navigate).not.toHaveBeenCalled();
+    });
+
+    it('should mark account as locked out on 429 lockout response and reset on clearError', () => {
+      const lockoutMessage =
+        'Account is temporarily locked due to too many failed attempts. Please try again in 30 minutes.';
+      const errorResponse = new HttpErrorResponse({
+        status: 429,
+        error: { message: lockoutMessage },
+      });
+      httpServiceMock.post.mockReturnValue(throwError(() => errorResponse));
+
+      store.login({ email: 'locked@example.com', password: 'wrong' });
+
+      expect(store.isLockedOut()).toBe(true);
+      expect(store.error()).toBe(lockoutMessage);
+
+      store.clearError();
+      expect(store.isLockedOut()).toBe(false);
+      expect(store.error()).toBeNull();
     });
 
     it('should fallback to UNKNOWN_ERROR if server error body is empty', () => {
