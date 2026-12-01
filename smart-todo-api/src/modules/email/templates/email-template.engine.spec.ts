@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { EmailTemplateEngine } from './email-template.engine.js';
+import { EMAIL_THEME, EmailTemplateEngine } from './email-template.engine.js';
 
 describe('EmailTemplateEngine', () => {
   let engine: EmailTemplateEngine;
@@ -25,7 +25,7 @@ describe('EmailTemplateEngine', () => {
   });
 
   describe('renderBaseLayout', () => {
-    it('should wrap content in a responsive HTML container with branding', () => {
+    it('should wrap content in a sharp-bordered HTML card with Smart Todo branding', () => {
       const html = engine.renderBaseLayout({
         title: 'Verify Your Account',
         preheader: 'Please verify your email address',
@@ -39,6 +39,8 @@ describe('EmailTemplateEngine', () => {
       expect(html).toContain('Your tasks, orchestrated by agents.');
       expect(html).toContain('<p>Hello Marco</p>');
       expect(html).toContain('All rights reserved.');
+      expect(html).toContain('border-radius: 0');
+      expect(html).toContain(EMAIL_THEME.primary);
     });
 
     it('should omit preheader span if not provided', () => {
@@ -51,8 +53,37 @@ describe('EmailTemplateEngine', () => {
     });
   });
 
+  describe('renderCardHeader', () => {
+    it('should render a sharp 36x36 icon badge with title and subtitle', () => {
+      const headerHtml = engine.renderCardHeader({
+        title: 'Password Reset Request',
+        subtitle: 'Account recovery link dispatched',
+        iconSymbol: '&#8635;',
+        iconTone: 'primary',
+      });
+
+      expect(headerHtml).toContain('Password Reset Request');
+      expect(headerHtml).toContain('Account recovery link dispatched');
+      expect(headerHtml).toContain('&#8635;');
+      expect(headerHtml).toContain(EMAIL_THEME.primaryTint);
+      expect(headerHtml).toContain('border-radius: 0');
+    });
+
+    it('should escape untrusted title and subtitle strings', () => {
+      const headerHtml = engine.renderCardHeader({
+        title: '<b>Title</b>',
+        subtitle: '<script>xss</script>',
+        iconSymbol: '&#10003;',
+      });
+
+      expect(headerHtml).not.toContain('<script>');
+      expect(headerHtml).toContain('&lt;b&gt;Title&lt;/b&gt;');
+      expect(headerHtml).toContain('&lt;script&gt;xss&lt;/script&gt;');
+    });
+  });
+
   describe('renderCtaButton', () => {
-    it('should render a styled CTA button and secondary copy-paste link', () => {
+    it('should render a sharp primary CTA button and secondary copy-paste link', () => {
       const buttonHtml = engine.renderCtaButton({
         text: 'Confirm Email',
         url: 'https://smart-todo.net/verify?token=abc',
@@ -62,7 +93,8 @@ describe('EmailTemplateEngine', () => {
       expect(buttonHtml).toContain('Confirm Email');
       expect(buttonHtml).toContain('https://smart-todo.net/verify?token=abc');
       expect(buttonHtml).toContain('Or copy and paste this link in your browser:');
-      expect(buttonHtml).toContain('bgcolor="#2563eb"');
+      expect(buttonHtml).toContain(`bgcolor="${EMAIL_THEME.primary}"`);
+      expect(buttonHtml).toContain('border-radius: 0');
     });
 
     it('should omit secondary copy-paste link if not specified', () => {
@@ -78,12 +110,13 @@ describe('EmailTemplateEngine', () => {
   });
 
   describe('renderOtpChip', () => {
-    it('should render 6-digit OTP in monospaced styled badge', () => {
+    it('should render 6-digit OTP in monospaced sharp-edged container', () => {
       const otpHtml = engine.renderOtpChip('582914');
 
       expect(otpHtml).toContain('582914');
       expect(otpHtml).toContain('ui-monospace');
       expect(otpHtml).toContain('letter-spacing: 0.35em');
+      expect(otpHtml).toContain('border-radius: 0');
     });
 
     it('should sanitize raw OTP inputs', () => {
@@ -95,26 +128,28 @@ describe('EmailTemplateEngine', () => {
   });
 
   describe('renderAlertBox', () => {
-    it('should render warning alert box with amber colors', () => {
+    it('should render warning alert box with amber colors and sharp corners', () => {
       const alertHtml = engine.renderAlertBox({
         text: 'This link will expire in 1 hour.',
         type: 'warning',
       });
 
       expect(alertHtml).toContain('This link will expire in 1 hour.');
-      expect(alertHtml).toContain('#fffbeb');
-      expect(alertHtml).toContain('#92400e');
+      expect(alertHtml).toContain(EMAIL_THEME.warningBg);
+      expect(alertHtml).toContain(EMAIL_THEME.warningText);
+      expect(alertHtml).toContain('border-radius: 0');
     });
 
-    it('should render info alert box with slate colors', () => {
+    it('should render info alert box with Smart Todo surface colors and sharp corners', () => {
       const alertHtml = engine.renderAlertBox({
         text: 'You recently signed in from a new device.',
         type: 'info',
       });
 
       expect(alertHtml).toContain('You recently signed in from a new device.');
-      expect(alertHtml).toContain('#f8fafc');
-      expect(alertHtml).toContain('#475569');
+      expect(alertHtml).toContain(EMAIL_THEME.background);
+      expect(alertHtml).toContain(EMAIL_THEME.bodyText);
+      expect(alertHtml).toContain('border-radius: 0');
     });
   });
 });

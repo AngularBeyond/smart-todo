@@ -1,4 +1,4 @@
-import { EmailTemplateEngine } from './email-template.engine.js';
+import { EMAIL_THEME, EmailTemplateEngine } from './email-template.engine.js';
 
 export interface RenderedEmail {
   subject: string;
@@ -37,13 +37,16 @@ export class TransactionalTemplates {
     const preheader = `Welcome to Smart Todo! Please verify your email address to activate your account.`;
 
     const content = `
-      <h1 style="margin: 0 0 16px 0; font-size: 22px; font-weight: 700; color: #0f172a; line-height: 30px; letter-spacing: -0.02em;">
-        Welcome to Smart Todo!
-      </h1>
-      <p style="margin: 0 0 16px 0; font-size: 15px; color: #334155; line-height: 24px;">
+      ${this.engine.renderCardHeader({
+        title: 'Welcome to Smart Todo!',
+        subtitle: 'Confirm your email address to activate your workspace',
+        iconSymbol: '&#10003;',
+        iconTone: 'primary',
+      })}
+      <p style="margin: 0 0 14px 0; font-size: 14px; color: ${EMAIL_THEME.foreground}; font-weight: 500; line-height: 22px;">
         Hi ${escapedName},
       </p>
-      <p style="margin: 0 0 16px 0; font-size: 15px; color: #334155; line-height: 24px;">
+      <p style="margin: 0 0 16px 0; font-size: 14px; color: ${EMAIL_THEME.bodyText}; line-height: 22px;">
         Thank you for creating an account with Smart Todo. To complete your registration and secure your workspace, please verify your email address by clicking the button below:
       </p>
       ${this.engine.renderCtaButton({
@@ -55,7 +58,7 @@ export class TransactionalTemplates {
         text: `This verification link is single-use and will expire in ${hours} hours.`,
         type: 'info',
       })}
-      <p style="margin: 16px 0 0 0; font-size: 13px; color: #64748b; line-height: 20px;">
+      <p style="margin: 16px 0 0 0; font-size: 12px; color: ${EMAIL_THEME.mutedForeground}; line-height: 18px;">
         If you did not register for a Smart Todo account, no further action is required and you can safely ignore this email.
       </p>
     `;
@@ -91,13 +94,16 @@ If you did not create an account, you can safely ignore this email.
     const preheader = `You requested a password reset for your Smart Todo account.`;
 
     const content = `
-      <h1 style="margin: 0 0 16px 0; font-size: 22px; font-weight: 700; color: #0f172a; line-height: 30px; letter-spacing: -0.02em;">
-        Password Reset Request
-      </h1>
-      <p style="margin: 0 0 16px 0; font-size: 15px; color: #334155; line-height: 24px;">
+      ${this.engine.renderCardHeader({
+        title: 'Password Reset Request',
+        subtitle: 'Account recovery link dispatched',
+        iconSymbol: '&#8635;',
+        iconTone: 'primary',
+      })}
+      <p style="margin: 0 0 14px 0; font-size: 14px; color: ${EMAIL_THEME.foreground}; font-weight: 500; line-height: 22px;">
         Hi ${escapedName},
       </p>
-      <p style="margin: 0 0 16px 0; font-size: 15px; color: #334155; line-height: 24px;">
+      <p style="margin: 0 0 16px 0; font-size: 14px; color: ${EMAIL_THEME.bodyText}; line-height: 22px;">
         We received a request to reset the password for your Smart Todo account. Click the button below to choose a new password:
       </p>
       ${this.engine.renderCtaButton({
@@ -109,7 +115,7 @@ If you did not create an account, you can safely ignore this email.
         text: `Security Notice: This link will expire in ${hours} hour${hours > 1 ? 's' : ''} and can only be used once.`,
         type: 'warning',
       })}
-      <p style="margin: 16px 0 0 0; font-size: 13px; color: #64748b; line-height: 20px;">
+      <p style="margin: 16px 0 0 0; font-size: 12px; color: ${EMAIL_THEME.mutedForeground}; line-height: 18px;">
         If you did not request a password reset, your account is safe and you can ignore this email. Your password will remain unchanged.
       </p>
     `;
@@ -146,13 +152,16 @@ If you did not make this request, you can safely ignore this email.
     const preheader = `Your 6-digit login verification code is ${params.otp}. It will expire in ${minutes} minutes.`;
 
     const content = `
-      <h1 style="margin: 0 0 16px 0; font-size: 22px; font-weight: 700; color: #0f172a; line-height: 30px; letter-spacing: -0.02em;">
-        Two-Factor Verification
-      </h1>
-      <p style="margin: 0 0 16px 0; font-size: 15px; color: #334155; line-height: 24px;">
+      ${this.engine.renderCardHeader({
+        title: 'Two-Factor Verification',
+        subtitle: 'Single-use security code for sign-in',
+        iconSymbol: '&#9672;',
+        iconTone: 'primary',
+      })}
+      <p style="margin: 0 0 14px 0; font-size: 14px; color: ${EMAIL_THEME.foreground}; font-weight: 500; line-height: 22px;">
         Hi ${escapedName},
       </p>
-      <p style="margin: 0 0 8px 0; font-size: 15px; color: #334155; line-height: 24px;">
+      <p style="margin: 0 0 8px 0; font-size: 14px; color: ${EMAIL_THEME.bodyText}; line-height: 22px;">
         Here is your single-use 6-digit verification code to complete your sign-in:
       </p>
       ${this.engine.renderOtpChip(params.otp)}
@@ -160,7 +169,7 @@ If you did not make this request, you can safely ignore this email.
         text: `This code expires in ${minutes} minutes and can only be used once. Never share this code with anyone.`,
         type: 'warning',
       })}
-      <p style="margin: 16px 0 0 0; font-size: 13px; color: #64748b; line-height: 20px;">
+      <p style="margin: 16px 0 0 0; font-size: 12px; color: ${EMAIL_THEME.mutedForeground}; line-height: 18px;">
         If you did not attempt to sign in, someone may know your password. We recommend changing your password immediately.
       </p>
     `;
