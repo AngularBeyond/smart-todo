@@ -12,17 +12,11 @@ describe('Main Layout', () => {
   let dispatcher: Dispatcher;
 
   const mockIsMobileSidebarOpen = signal<boolean>(false);
-  const mockIsAuthenticated = signal<boolean>(false);
-  const mockIsEmailVerified = signal<boolean>(true);
-  const mockIsVerificationBannerDismissed = signal<boolean>(false);
 
   const mockAppStore = {
     theme: signal<'light' | 'dark'>('light').asReadonly(),
     userInitials: signal('JD').asReadonly(),
     isMobileSidebarOpen: mockIsMobileSidebarOpen.asReadonly(),
-    isAuthenticated: mockIsAuthenticated.asReadonly(),
-    isEmailVerified: mockIsEmailVerified.asReadonly(),
-    isVerificationBannerDismissed: mockIsVerificationBannerDismissed.asReadonly(),
   };
 
   const mockTodoListsStore = {
@@ -64,38 +58,5 @@ describe('Main Layout', () => {
 
     component.onOpenChange(false);
     expect(dispatcher.dispatch).toHaveBeenCalledWith(setMobileSidebarOpen({ isOpen: false }));
-  });
-
-  it('should render unverified email banner when user is authenticated, unverified and not dismissed', async () => {
-    mockIsAuthenticated.set(true);
-    mockIsEmailVerified.set(false);
-    mockIsVerificationBannerDismissed.set(false);
-    fixture.detectChanges();
-    await fixture.whenStable();
-
-    const banner = element.querySelector('app-unverified-email-banner');
-    expect(banner).toBeTruthy();
-  });
-
-  it('should not render unverified email banner when user email is verified', async () => {
-    mockIsAuthenticated.set(true);
-    mockIsEmailVerified.set(true);
-    mockIsVerificationBannerDismissed.set(false);
-    fixture.detectChanges();
-    await fixture.whenStable();
-
-    const banner = element.querySelector('app-unverified-email-banner');
-    expect(banner).toBeFalsy();
-  });
-
-  it('should not render unverified email banner when banner is dismissed', async () => {
-    mockIsAuthenticated.set(true);
-    mockIsEmailVerified.set(false);
-    mockIsVerificationBannerDismissed.set(true);
-    fixture.detectChanges();
-    await fixture.whenStable();
-
-    const banner = element.querySelector('app-unverified-email-banner');
-    expect(banner).toBeFalsy();
   });
 });

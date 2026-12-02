@@ -1,8 +1,5 @@
 <div class="flex min-h-screen flex-col bg-background text-foreground transition-colors">
   <app-header />
-  @if (appStore.isAuthenticated() && !appStore.isEmailVerified() && !appStore.isVerificationBannerDismissed()) {
-    <app-unverified-email-banner />
-  }
   <div class="flex flex-1 w-full">
     <!-- Desktop Persistent Sidebar -->
     <app-sidebar class="hidden md:flex shrink-0" variant="desktop" />
