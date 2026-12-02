@@ -57,13 +57,19 @@ export class AuthPage extends BasePage {
     await this.loginSubmitButton.click();
   }
 
-  async loginWithTwoFactor(email: string, password: string, code = '123456'): Promise<void> {
+  async loginWithTwoFactor(email: string, password: string, code = '123456'): Promise<string> {
     await this.login(email, password);
     await this.page.waitForURL(/\/verify/);
     const otpCode = await createTwoFactorCodeForUser(email, code);
     const twoFactorPage = new TwoFactorPage(this.page);
+    const verifyPromise = this.page.waitForResponse(
+      (res) => res.url().includes('/api/v1/auth/2fa/verify') && res.request().method() === 'POST',
+    );
     await twoFactorPage.verify(otpCode);
+    const verifyRes = await verifyPromise;
+    const verifyJson = await verifyRes.json();
     await this.page.waitForURL(/\/(\?.*)?$/);
+    return verifyJson.data.accessToken as string;
   }
 
   async register(user: TestUser): Promise<void> {
@@ -74,7 +80,7 @@ export class AuthPage extends BasePage {
     await this.registerSubmitButton.click();
   }
 
-  async registerAndAuthenticate(user: TestUser): Promise<void> {
+  async registerAndAuthenticate(user: TestUser): Promise<string> {
     await this.gotoRegister();
     await this.register(user);
     await this.checkEmailHeading.waitFor({ state: 'visible' });
@@ -84,6 +90,6 @@ export class AuthPage extends BasePage {
     await this.page.getByRole('heading', { name: 'Email verified!' }).waitFor({ state: 'visible' });
 
     await this.gotoLogin();
-    await this.loginWithTwoFactor(user.email, user.password);
+    return this.loginWithTwoFactor(user.email, user.password);
   }
 }

@@ -9,8 +9,7 @@ test.describe('Settings & Theme Persistence E2E', () => {
     const settingsPage = new SettingsPage(page);
     const user = generateUser('theme_settings');
 
-    await authPage.gotoRegister();
-    await authPage.register(user);
+    await authPage.registerAndAuthenticate(user);
     await expect(page).toHaveURL(/\/(\?.*)?$/);
 
     // Navigate to /settings
@@ -51,8 +50,7 @@ test.describe('Settings & Theme Persistence E2E', () => {
     const settingsPage = new SettingsPage(page);
     const user = generateUser('theme_header');
 
-    await authPage.gotoRegister();
-    await authPage.register(user);
+    await authPage.registerAndAuthenticate(user);
     await expect(page).toHaveURL(/\/(\?.*)?$/);
 
     const html = page.locator('html');
@@ -79,8 +77,7 @@ test.describe('Settings & Theme Persistence E2E', () => {
     const settingsPage = new SettingsPage(page);
     const user = generateUser('settings_notif');
 
-    await authPage.gotoRegister();
-    await authPage.register(user);
+    await authPage.registerAndAuthenticate(user);
     await expect(page).toHaveURL(/\/(\?.*)?$/);
 
     await settingsPage.gotoSettings();
@@ -103,8 +100,7 @@ test.describe('Settings & Theme Persistence E2E', () => {
     const settingsPage = new SettingsPage(page);
     const user = generateUser('settings_defaults');
 
-    await authPage.gotoRegister();
-    await authPage.register(user);
+    await authPage.registerAndAuthenticate(user);
     await expect(page).toHaveURL(/\/(\?.*)?$/);
 
     await settingsPage.gotoSettings();

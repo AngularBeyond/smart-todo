@@ -10,8 +10,7 @@ test.describe('Todo Lists Management & CRUD E2E', () => {
     const user = generateUser('list_create');
 
     // Register user and land on workspace
-    await authPage.gotoRegister();
-    await authPage.register(user);
+    await authPage.registerAndAuthenticate(user);
     await expect(page).toHaveURL(/\/(\?.*)?$/);
 
     // Initial state: default seeded list "My Tasks" (1/3 used)
@@ -40,8 +39,7 @@ test.describe('Todo Lists Management & CRUD E2E', () => {
     const workspacePage = new WorkspacePage(page);
     const user = generateUser('list_rename');
 
-    await authPage.gotoRegister();
-    await authPage.register(user);
+    await authPage.registerAndAuthenticate(user);
     await expect(page).toHaveURL(/\/(\?.*)?$/);
 
     // Create list "Sprint Backlog"
@@ -75,8 +73,7 @@ test.describe('Todo Lists Management & CRUD E2E', () => {
     const workspacePage = new WorkspacePage(page);
     const user = generateUser('list_delete');
 
-    await authPage.gotoRegister();
-    await authPage.register(user);
+    await authPage.registerAndAuthenticate(user);
     await expect(page).toHaveURL(/\/(\?.*)?$/);
 
     // Create a second list to delete

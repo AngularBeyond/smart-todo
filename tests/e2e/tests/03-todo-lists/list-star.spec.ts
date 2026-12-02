@@ -9,8 +9,7 @@ test.describe('Todo Lists Starring & Pinning E2E', () => {
     const workspacePage = new WorkspacePage(page);
     const user = generateUser('list_star');
 
-    await authPage.gotoRegister();
-    await authPage.register(user);
+    await authPage.registerAndAuthenticate(user);
     await expect(page).toHaveURL(/\/(\?.*)?$/);
 
     // Create a new list "Design System"
@@ -49,8 +48,7 @@ test.describe('Todo Lists Starring & Pinning E2E', () => {
     const workspacePage = new WorkspacePage(page);
     const user = generateUser('list_star_hdr');
 
-    await authPage.gotoRegister();
-    await authPage.register(user);
+    await authPage.registerAndAuthenticate(user);
     await expect(page).toHaveURL(/\/(\?.*)?$/);
 
     // Initial default list "My Tasks" is selected and unstarred

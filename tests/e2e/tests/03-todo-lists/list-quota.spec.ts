@@ -9,8 +9,7 @@ test.describe('Todo Lists 3-List Quota Boundary E2E', () => {
     const workspacePage = new WorkspacePage(page);
     const user = generateUser('list_quota');
 
-    await authPage.gotoRegister();
-    await authPage.register(user);
+    await authPage.registerAndAuthenticate(user);
     await expect(page).toHaveURL(/\/(\?.*)?$/);
 
     // Initial state: 1 seeded list ("My Tasks")

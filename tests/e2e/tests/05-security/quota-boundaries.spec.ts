@@ -9,15 +9,8 @@ test.describe('40-Todo Hard Quota Boundary E2E', () => {
     const todosPage = new TodosPage(page);
     const user = generateUser('quota_40_todo');
 
-    // 1. Register new user and capture accessToken
-    await authPage.gotoRegister();
-    const registerPromise = page.waitForResponse(
-      (res) => res.url().includes('/api/v1/auth/register') && res.request().method() === 'POST'
-    );
-    await authPage.register(user);
-    const registerRes = await registerPromise;
-    const registerJson = await registerRes.json();
-    const token = registerJson.data.accessToken;
+    // 1. Register, verify email, and authenticate user, capturing accessToken
+    const token = await authPage.registerAndAuthenticate(user);
     expect(token).toBeDefined();
 
     await expect(page).toHaveURL(/\/(\?.*)?$/);

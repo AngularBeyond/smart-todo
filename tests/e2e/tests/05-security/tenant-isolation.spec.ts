@@ -25,9 +25,8 @@ test.describe('Multi-User Tenant Isolation & IDOR Protection E2E', () => {
     const userB = generateUser('tenant_b');
 
     try {
-      // 2. User A registers and provisions private workspace data
-      await authPageA.gotoRegister();
-      await authPageA.register(userA);
+      // 2. User A registers, verifies email, and provisions private workspace data
+      await authPageA.registerAndAuthenticate(userA);
       await expect(pageA).toHaveURL(/\/(\?.*)?$/);
 
       const privateListName = 'User A Confidential Vault';
@@ -48,15 +47,8 @@ test.describe('Multi-User Tenant Isolation & IDOR Protection E2E', () => {
       await todosPageA.createTodo(secretTaskText);
       await expect(todosPageA.getActiveRow(secretTaskText)).toBeVisible();
 
-      // 3. User B registers in independent concurrent browser context
-      await authPageB.gotoRegister();
-      const registerPromiseB = pageB.waitForResponse(
-        (res) => res.url().includes('/api/v1/auth/register') && res.request().method() === 'POST'
-      );
-      await authPageB.register(userB);
-      const registerResB = await registerPromiseB;
-      const registerJsonB = await registerResB.json();
-      const userBToken = registerJsonB.data.accessToken;
+      // 3. User B registers and authenticates in independent concurrent browser context
+      const userBToken = await authPageB.registerAndAuthenticate(userB);
       expect(userBToken).toBeDefined();
 
       await expect(pageB).toHaveURL(/\/(\?.*)?$/);

@@ -14,8 +14,7 @@ test.describe('About Page & Project Showcase E2E', () => {
     const user = generateUser('about_nav');
 
     // Register user and land on workspace
-    await authPage.gotoRegister();
-    await authPage.register(user);
+    await authPage.registerAndAuthenticate(user);
     await expect(page).toHaveURL(/\/(\?.*)?$/);
 
     // Sidebar About button should be visible
@@ -68,8 +67,7 @@ test.describe('About Page & Project Showcase E2E', () => {
     const aboutPage = new AboutPage(page);
     const user = generateUser('about_links');
 
-    await authPage.gotoRegister();
-    await authPage.register(user);
+    await authPage.registerAndAuthenticate(user);
     await expect(page).toHaveURL(/\/(\?.*)?$/);
 
     await sidebar.gotoAbout();
@@ -106,8 +104,7 @@ test.describe('About Page & Project Showcase E2E', () => {
     const aboutPage = new AboutPage(page);
     const user = generateUser('about_theme');
 
-    await authPage.gotoRegister();
-    await authPage.register(user);
+    await authPage.registerAndAuthenticate(user);
     await expect(page).toHaveURL(/\/(\?.*)?$/);
 
     await sidebar.gotoAbout();

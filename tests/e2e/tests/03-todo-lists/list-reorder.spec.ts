@@ -9,8 +9,7 @@ test.describe('Todo Lists CDK Drag and Drop Reordering E2E', () => {
     const workspacePage = new WorkspacePage(page);
     const user = generateUser('list_reorder');
 
-    await authPage.gotoRegister();
-    await authPage.register(user);
+    await authPage.registerAndAuthenticate(user);
     await expect(page).toHaveURL(/\/(\?.*)?$/);
 
     // Initial list: "My Tasks"

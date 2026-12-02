@@ -9,8 +9,7 @@ test.describe('Todo Items CDK Drag and Drop Reordering E2E', () => {
     const todosPage = new TodosPage(page);
     const user = generateUser('todo_reorder_down');
 
-    await authPage.gotoRegister();
-    await authPage.register(user);
+    await authPage.registerAndAuthenticate(user);
     await expect(page).toHaveURL(/\/(\?.*)?$/);
 
     await expect(todosPage.activeRows).toHaveCount(4);
@@ -40,8 +39,7 @@ test.describe('Todo Items CDK Drag and Drop Reordering E2E', () => {
     const todosPage = new TodosPage(page);
     const user = generateUser('todo_reorder_up');
 
-    await authPage.gotoRegister();
-    await authPage.register(user);
+    await authPage.registerAndAuthenticate(user);
     await expect(page).toHaveURL(/\/(\?.*)?$/);
 
     await expect(todosPage.activeRows).toHaveCount(4);

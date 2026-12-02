@@ -9,8 +9,7 @@ test.describe('Todo Items CRUD & Top-Insertion E2E', () => {
     const todosPage = new TodosPage(page);
     const user = generateUser('todo_create');
 
-    await authPage.gotoRegister();
-    await authPage.register(user);
+    await authPage.registerAndAuthenticate(user);
     await expect(page).toHaveURL(/\/(\?.*)?$/);
 
     // Initial state: default seeded tasks in "My Tasks" (4 active, 1 completed = 5/40 total quota)
@@ -41,8 +40,7 @@ test.describe('Todo Items CRUD & Top-Insertion E2E', () => {
     const todosPage = new TodosPage(page);
     const user = generateUser('todo_edit');
 
-    await authPage.gotoRegister();
-    await authPage.register(user);
+    await authPage.registerAndAuthenticate(user);
     await expect(page).toHaveURL(/\/(\?.*)?$/);
 
     // Create a task to edit
@@ -80,8 +78,7 @@ test.describe('Todo Items CRUD & Top-Insertion E2E', () => {
     const todosPage = new TodosPage(page);
     const user = generateUser('todo_delete');
 
-    await authPage.gotoRegister();
-    await authPage.register(user);
+    await authPage.registerAndAuthenticate(user);
     await expect(page).toHaveURL(/\/(\?.*)?$/);
 
     // Create task to delete

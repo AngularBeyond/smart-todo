@@ -9,8 +9,7 @@ test.describe('Todo Items Search Filter & Highlighting E2E', () => {
     const todosPage = new TodosPage(page);
     const user = generateUser('todo_filter_active');
 
-    await authPage.gotoRegister();
-    await authPage.register(user);
+    await authPage.registerAndAuthenticate(user);
     await expect(page).toHaveURL(/\/(\?.*)?$/);
 
     // Initial state: 4 active tasks, drag handle is visible
@@ -47,8 +46,7 @@ test.describe('Todo Items Search Filter & Highlighting E2E', () => {
     const todosPage = new TodosPage(page);
     const user = generateUser('todo_filter_acc');
 
-    await authPage.gotoRegister();
-    await authPage.register(user);
+    await authPage.registerAndAuthenticate(user);
     await expect(page).toHaveURL(/\/(\?.*)?$/);
 
     // Initially collapsed
@@ -82,8 +80,7 @@ test.describe('Todo Items Search Filter & Highlighting E2E', () => {
     const todosPage = new TodosPage(page);
     const user = generateUser('todo_filter_shortcut');
 
-    await authPage.gotoRegister();
-    await authPage.register(user);
+    await authPage.registerAndAuthenticate(user);
     await expect(page).toHaveURL(/\/(\?.*)?$/);
 
     // Search input is hidden by default

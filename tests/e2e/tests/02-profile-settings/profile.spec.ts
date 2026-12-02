@@ -10,8 +10,7 @@ test.describe('Profile Management E2E', () => {
     const user = generateUser('profile_sync');
 
     // Register user and land on workspace
-    await authPage.gotoRegister();
-    await authPage.register(user);
+    await authPage.registerAndAuthenticate(user);
     await expect(page).toHaveURL(/\/(\?.*)?$/);
 
     // Navigate to profile page
@@ -53,8 +52,7 @@ test.describe('Profile Management E2E', () => {
     const profilePage = new ProfilePage(page);
     const user = generateUser('profile_pw_err');
 
-    await authPage.gotoRegister();
-    await authPage.register(user);
+    await authPage.registerAndAuthenticate(user);
     await expect(page).toHaveURL(/\/(\?.*)?$/);
 
     await profilePage.gotoProfile();
@@ -76,8 +74,7 @@ test.describe('Profile Management E2E', () => {
     const user = generateUser('profile_pw_ok');
     const newPassword = 'BrandNewSecurePass789!';
 
-    await authPage.gotoRegister();
-    await authPage.register(user);
+    await authPage.registerAndAuthenticate(user);
     await expect(page).toHaveURL(/\/(\?.*)?$/);
 
     await profilePage.gotoProfile();
@@ -97,8 +94,8 @@ test.describe('Profile Management E2E', () => {
     await expect(authPage.alertBanner).toBeVisible();
     await expect(authPage.alertDescription).toContainText('Invalid email or password.');
 
-    // Attempt login with new password -> should succeed
-    await authPage.login(user.email, newPassword);
+    // Attempt login with new password -> completes default 2FA -> workspace
+    await authPage.loginWithTwoFactor(user.email, newPassword);
     await expect(page).toHaveURL(/\/(\?.*)?$/);
     await expect(authPage.profileMenuButton).toBeVisible();
     await expect(page.locator('app-list-header h1, h1')).toContainText('My Tasks');

@@ -9,8 +9,7 @@ test.describe('Todo Items Completion & Uncomplete-to-Top Rule E2E', () => {
     const todosPage = new TodosPage(page);
     const user = generateUser('todo_mark_comp');
 
-    await authPage.gotoRegister();
-    await authPage.register(user);
+    await authPage.registerAndAuthenticate(user);
     await expect(page).toHaveURL(/\/(\?.*)?$/);
 
     // Initial state: 4 active tasks, 1 completed task
@@ -50,8 +49,7 @@ test.describe('Todo Items Completion & Uncomplete-to-Top Rule E2E', () => {
     const todosPage = new TodosPage(page);
     const user = generateUser('todo_uncomplete');
 
-    await authPage.gotoRegister();
-    await authPage.register(user);
+    await authPage.registerAndAuthenticate(user);
     await expect(page).toHaveURL(/\/(\?.*)?$/);
 
     // Expand completed section (seeded with "Create your Smart TODO account.")
@@ -84,8 +82,7 @@ test.describe('Todo Items Completion & Uncomplete-to-Top Rule E2E', () => {
     const todosPage = new TodosPage(page);
     const user = generateUser('todo_accordion');
 
-    await authPage.gotoRegister();
-    await authPage.register(user);
+    await authPage.registerAndAuthenticate(user);
     await expect(page).toHaveURL(/\/(\?.*)?$/);
 
     // Initially collapsed
