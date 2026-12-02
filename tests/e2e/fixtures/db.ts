@@ -51,6 +51,57 @@ export function getE2EPrisma(): any {
   return prisma;
 }
 
+export async function createPendingVerificationToken(email: string): Promise<string> {
+  const db = getE2EPrisma();
+  const pending = await db.pendingRegistration.findUnique({
+    where: { email },
+  });
+
+  if (!pending) {
+    throw new Error(`PendingRegistration with email "${email}" not found in test database`);
+  }
+
+  const rawToken = crypto.randomBytes(32).toString('hex');
+  const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
+  const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+
+  await db.pendingRegistration.update({
+    where: { email },
+    data: {
+      tokenHash,
+      expiresAt,
+    },
+  });
+
+  return rawToken;
+}
+
+export async function getPendingRegistration(email: string): Promise<{
+  id: string;
+  name: string;
+  lastName: string;
+  email: string;
+  tokenHash: string;
+  expiresAt: Date;
+  attempts: number;
+  cooldownUntil: Date | null;
+} | null> {
+  const db = getE2EPrisma();
+  return db.pendingRegistration.findUnique({
+    where: { email },
+    select: {
+      id: true,
+      name: true,
+      lastName: true,
+      email: true,
+      tokenHash: true,
+      expiresAt: true,
+      attempts: true,
+      cooldownUntil: true,
+    },
+  });
+}
+
 export async function createVerificationTokenForUser(email: string): Promise<string> {
   const db = getE2EPrisma();
   const user = await db.user.findUnique({

@@ -1,44 +1,85 @@
 import { test, expect } from '@playwright/test';
 import { AuthPage } from '../../pages/auth.page';
 import { generateUser } from '../../fixtures/test-data';
+import { getPendingRegistration, closeE2EDb } from '../../fixtures/db';
 
-test.describe('Registration & Seed Data E2E', () => {
-  test('registers successfully, redirects to workspace, and renders seeded "My Tasks" list', async ({ page }) => {
-    const authPage = new AuthPage(page);
-    const user = generateUser('reg_success');
-
-    await authPage.gotoRegister();
-    await authPage.register(user);
-
-    // Should redirect away from /signup to /
-    await expect(page).toHaveURL(/\/(\?.*)?$/);
-
-    // Workspace list title should show default list name
-    const listTitle = page.locator('app-list-header h1, h1');
-    await expect(listTitle).toContainText('My Tasks');
-
-    // Should display the 4 seeded active tasks
-    const activeRows = page.locator('app-todo-item-row');
-    await expect(activeRows).toHaveCount(4);
-    await expect(page.getByText('Welcome! Click or tap on any task text to edit it inline.')).toBeVisible();
-    await expect(page.getByText('Use the drag handle on the left to reorder your active tasks.')).toBeVisible();
-
-    // Completed section badge should show 1 completed task
-    const completedBadge = page.locator('app-completed-section [hlmBadge]');
-    await expect(completedBadge).toHaveText('1');
-
-    // Progress box should indicate 1/5 completed
-    await expect(page.getByText('1/5')).toBeVisible();
+test.describe('Registration & Pre-Verification E2E', () => {
+  test.afterAll(async () => {
+    await closeE2EDb();
   });
 
-  test('rejects duplicate email registration with a 409 Conflict alert banner', async ({ page, context }) => {
+  test('displays "Create account" CTA, creates pending registration, and shows "Check your email" card', async ({
+    page,
+  }) => {
+    const authPage = new AuthPage(page);
+    const user = generateUser('reg_pending');
+
+    await authPage.gotoRegister();
+    await expect(authPage.registerSubmitButton).toContainText('Create account');
+
+    await authPage.register(user);
+
+    // Confirmation card should appear instead of immediate workspace redirect
+    await expect(page).toHaveURL(/\/signup/);
+    await expect(authPage.registerConfirmationCard).toBeVisible();
+    await expect(authPage.checkEmailHeading).toBeVisible();
+    await expect(authPage.registerConfirmationCard).toContainText(user.email);
+    await expect(authPage.resendVerificationButton).toBeVisible();
+
+    const pending = await getPendingRegistration(user.email);
+    expect(pending).not.toBeNull();
+    expect(pending?.attempts).toBe(1);
+  });
+
+  test('re-registering with same unverified email overwrites pending data, rotates token, and enforces 3-attempt 5-minute 429 cooldown', async ({
+    page,
+  }) => {
+    const authPage = new AuthPage(page);
+    const user = generateUser('reg_cooldown');
+
+    // Attempt 1
+    await authPage.gotoRegister();
+    await authPage.register(user);
+    await expect(authPage.checkEmailHeading).toBeVisible();
+
+    const firstPending = await getPendingRegistration(user.email);
+    expect(firstPending).not.toBeNull();
+    expect(firstPending?.attempts).toBe(1);
+
+    // Attempt 2: re-register with updated name and same email
+    await authPage.useAnotherEmailButton.click();
+    await authPage.register({ ...user, name: 'UpdatedName' });
+    await expect(authPage.checkEmailHeading).toBeVisible();
+
+    const secondPending = await getPendingRegistration(user.email);
+    expect(secondPending).not.toBeNull();
+    expect(secondPending?.name).toBe('UpdatedName');
+    expect(secondPending?.tokenHash).not.toBe(firstPending?.tokenHash);
+    expect(secondPending?.attempts).toBe(2);
+
+    // Attempt 3
+    await authPage.useAnotherEmailButton.click();
+    await authPage.register({ ...user, name: 'ThirdAttempt' });
+    await expect(authPage.checkEmailHeading).toBeVisible();
+
+    const thirdPending = await getPendingRegistration(user.email);
+    expect(thirdPending?.attempts).toBe(3);
+    expect(thirdPending?.cooldownUntil).not.toBeNull();
+
+    // Attempt 4: exceeds 3 attempts -> blocked with 429 cooldown alert
+    await authPage.useAnotherEmailButton.click();
+    await authPage.register({ ...user, name: 'FourthAttempt' });
+
+    await expect(authPage.alertBanner).toBeVisible();
+    await expect(authPage.alertDescription).toContainText(/wait|cooldown|too many/i);
+  });
+
+  test('rejects duplicate verified email registration with a 409 Conflict alert banner', async ({ page, context }) => {
     const authPage = new AuthPage(page);
     const user = generateUser('duplicate');
 
-    // Register first user
-    await authPage.gotoRegister();
-    await authPage.register(user);
-    await expect(page).toHaveURL(/\/(\?.*)?$/);
+    // Register, verify email, and authenticate first user
+    await authPage.registerAndAuthenticate(user);
 
     // Create a new browser tab/page without cookies to attempt duplicate registration
     const newPage = await context.newPage();

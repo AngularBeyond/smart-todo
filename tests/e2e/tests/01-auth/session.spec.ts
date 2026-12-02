@@ -7,9 +7,7 @@ test.describe('Session & Route Guards E2E', () => {
     const authPage = new AuthPage(page);
     const user = generateUser('session');
 
-    await authPage.gotoRegister();
-    await authPage.register(user);
-    await expect(page).toHaveURL(/\/(\?.*)?$/);
+    await authPage.registerAndAuthenticate(user);
 
     // Reload the page
     await page.reload();
@@ -25,9 +23,7 @@ test.describe('Session & Route Guards E2E', () => {
     const authPage = new AuthPage(page);
     const user = generateUser('guard');
 
-    await authPage.gotoRegister();
-    await authPage.register(user);
-    await expect(page).toHaveURL(/\/(\?.*)?$/);
+    await authPage.registerAndAuthenticate(user);
 
     // Logout
     await authPage.logout();

@@ -7,17 +7,15 @@ test.describe('Login & Throttling E2E', () => {
     const authPage = new AuthPage(page);
     const user = generateUser('login_valid');
 
-    // Register user first
-    await authPage.gotoRegister();
-    await authPage.register(user);
-    await expect(page).toHaveURL(/\/(\?.*)?$/);
+    // Register, verify email, and authenticate user first
+    await authPage.registerAndAuthenticate(user);
 
     // Logout to test login form
     await authPage.logout();
     await expect(page).toHaveURL(/\/login/);
 
-    // Fill valid credentials
-    await authPage.login(user.email, user.password);
+    // Fill valid credentials and complete default 2FA
+    await authPage.loginWithTwoFactor(user.email, user.password);
 
     // Should redirect to workspace
     await expect(page).toHaveURL(/\/(\?.*)?$/);
@@ -29,10 +27,8 @@ test.describe('Login & Throttling E2E', () => {
     const authPage = new AuthPage(page);
     const user = generateUser('login_bad_pw');
 
-    // Register user first
-    await authPage.gotoRegister();
-    await authPage.register(user);
-    await expect(page).toHaveURL(/\/(\?.*)?$/);
+    // Register, verify email, and authenticate user first
+    await authPage.registerAndAuthenticate(user);
 
     // Logout
     await authPage.logout();

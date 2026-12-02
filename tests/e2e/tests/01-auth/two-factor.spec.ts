@@ -3,7 +3,6 @@ import { AuthPage } from '../../pages/auth.page';
 import { TwoFactorPage } from '../../pages/two-factor.page';
 import { generateUser } from '../../fixtures/test-data';
 import {
-  setTwoFactorForUser,
   createTwoFactorCodeForUser,
   expireTwoFactorCooldownForUser,
   closeE2EDb,
@@ -30,13 +29,10 @@ test.describe('Two-Factor Authentication (2FA) E2E', () => {
     const twoFactorPage = new TwoFactorPage(page);
     const user = generateUser('2fa_user');
 
-    // 1. Register a user in the test database
-    await authPage.gotoRegister();
-    await authPage.register(user);
-    await expect(page).toHaveURL(/\/(\?.*)?$/);
+    // 1. Register, verify email, and authenticate (2FA is enabled by default)
+    await authPage.registerAndAuthenticate(user);
 
-    // 2. Enable 2FA on the user and logout
-    await setTwoFactorForUser(user.email, true);
+    // 2. Logout
     await authPage.logout();
     await expect(page).toHaveURL(/\/login$/);
 
@@ -66,12 +62,8 @@ test.describe('Two-Factor Authentication (2FA) E2E', () => {
     const twoFactorPage = new TwoFactorPage(page);
     const user = generateUser('2fa_invalid');
 
-    // 1. Register user & enable 2FA
-    await authPage.gotoRegister();
-    await authPage.register(user);
-    await expect(page).toHaveURL(/\/(\?.*)?$/);
-
-    await setTwoFactorForUser(user.email, true);
+    // 1. Register, verify email, and authenticate (2FA is enabled by default)
+    await authPage.registerAndAuthenticate(user);
     await authPage.logout();
     await expect(page).toHaveURL(/\/login$/);
 
@@ -97,12 +89,8 @@ test.describe('Two-Factor Authentication (2FA) E2E', () => {
     const twoFactorPage = new TwoFactorPage(page);
     const user = generateUser('2fa_resend');
 
-    // 1. Register user & enable 2FA
-    await authPage.gotoRegister();
-    await authPage.register(user);
-    await expect(page).toHaveURL(/\/(\?.*)?$/);
-
-    await setTwoFactorForUser(user.email, true);
+    // 1. Register, verify email, and authenticate (2FA is enabled by default)
+    await authPage.registerAndAuthenticate(user);
     await authPage.logout();
     await expect(page).toHaveURL(/\/login$/);
 
@@ -129,12 +117,8 @@ test.describe('Two-Factor Authentication (2FA) E2E', () => {
     const twoFactorPage = new TwoFactorPage(page);
     const user = generateUser('2fa_lockout');
 
-    // 1. Register user & enable 2FA
-    await authPage.gotoRegister();
-    await authPage.register(user);
-    await expect(page).toHaveURL(/\/(\?.*)?$/);
-
-    await setTwoFactorForUser(user.email, true);
+    // 1. Register, verify email, and authenticate (2FA is enabled by default)
+    await authPage.registerAndAuthenticate(user);
     await authPage.logout();
     await expect(page).toHaveURL(/\/login$/);
 

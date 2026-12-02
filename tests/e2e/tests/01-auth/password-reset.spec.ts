@@ -15,10 +15,8 @@ test.describe('Self-Service Forgot Password & Reset E2E', () => {
     const forgotPage = new ForgotPasswordPage(page);
     const user = generateUser('forgot_user');
 
-    // 1. Register a user so they exist in the database
-    await authPage.gotoRegister();
-    await authPage.register(user);
-    await expect(page).toHaveURL(/\/(\?.*)?$/);
+    // 1. Register, verify email, and authenticate user
+    await authPage.registerAndAuthenticate(user);
 
     // 2. Navigate to forgot password page
     await forgotPage.goto();
@@ -64,10 +62,8 @@ test.describe('Self-Service Forgot Password & Reset E2E', () => {
     const oldPassword = user.password;
     const newPassword = 'NewSecretPassword999!';
 
-    // 1. Register user
-    await authPage.gotoRegister();
-    await authPage.register(user);
-    await expect(page).toHaveURL(/\/(\?.*)?$/);
+    // 1. Register, verify email, and authenticate user
+    await authPage.registerAndAuthenticate(user);
 
     // 2. Create password reset token in test database
     const token = await createPasswordResetTokenForUser(user.email);
@@ -95,8 +91,8 @@ test.describe('Self-Service Forgot Password & Reset E2E', () => {
     await authPage.login(user.email, oldPassword);
     await expect(authPage.alertBanner).toBeVisible();
 
-    // 9. Login with new password -> should succeed
-    await authPage.login(user.email, newPassword);
+    // 9. Login with new password -> completes default 2FA -> workspace
+    await authPage.loginWithTwoFactor(user.email, newPassword);
     await expect(page).toHaveURL(/\/(\?.*)?$/);
   });
 
@@ -105,10 +101,8 @@ test.describe('Self-Service Forgot Password & Reset E2E', () => {
     const resetPage = new ResetPasswordPage(page);
     const user = generateUser('expired_pwd_reset');
 
-    // 1. Register user
-    await authPage.gotoRegister();
-    await authPage.register(user);
-    await expect(page).toHaveURL(/\/(\?.*)?$/);
+    // 1. Register, verify email, and authenticate user
+    await authPage.registerAndAuthenticate(user);
 
     // 2. Create expired password reset token
     const expiredToken = await createPasswordResetTokenForUser(user.email, true);
