@@ -15,6 +15,9 @@ import {
   LucideEyeOff,
   LucideArrowRight,
   LucideCircleAlert,
+  LucideLoader2,
+  LucideMailCheck,
+  LucideRefreshCw,
   LucideX,
 } from '@lucide/angular';
 import { HlmButton } from '@spartan-ng/helm/button';
@@ -35,6 +38,9 @@ import { INITIAL_REGISTER_FEATURES } from '../../constants';
     LucideEyeOff,
     LucideArrowRight,
     LucideCircleAlert,
+    LucideLoader2,
+    LucideMailCheck,
+    LucideRefreshCw,
     LucideX,
     HlmButton,
     HlmInput,

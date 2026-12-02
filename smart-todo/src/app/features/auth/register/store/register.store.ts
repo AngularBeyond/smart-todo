@@ -1,11 +1,9 @@
 import { inject } from '@angular/core';
-import { Router } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { patchState, signalStore, withMethods, withState } from '@ngrx/signals';
 import { rxMethod } from '@ngrx/signals/rxjs-interop';
-import { Dispatcher } from '@ngrx/signals/events';
 import { tapResponse } from '@ngrx/operators';
-import { pipe, switchMap, tap } from 'rxjs';
+import { EMPTY, pipe, switchMap, tap } from 'rxjs';
 import {
   HTTP_ERROR_MESSAGES,
   HttpService,
@@ -15,66 +13,124 @@ import {
   setPending,
   withRequestStatus,
 } from '@core';
-import { userAuthenticated } from '../../../../core/store/events/auth.events';
-import { AppStore } from '../../../../core/store/app.store';
-import { RegisterFeatureState, RegisterRequest } from '../models';
-
-export interface AuthSuccessPayload {
-  accessToken: string;
-  user: {
-    id: string;
-    name: string;
-    lastName: string;
-    email: string;
-  };
-}
+import {
+  RegisterFeatureState,
+  RegisterRequest,
+  RegisterResponsePayload,
+  ResendVerificationResponsePayload,
+} from '../models';
 
 const initialRegisterState: RegisterFeatureState = {
   showPassword: false,
+  submittedEmail: null,
+  isResending: false,
+  resendMessage: null,
+  resendError: null,
 };
 
 export const RegisterStore = signalStore(
   withState<RegisterFeatureState>(initialRegisterState),
   withRequestStatus(),
-  withMethods(
-    (
-      store,
-      http = inject(HttpService),
-      router = inject(Router),
-      dispatcher = inject(Dispatcher),
-      appStore = inject(AppStore),
-    ) => ({
-      toggleShowPassword(): void {
-        patchState(store, { showPassword: !store.showPassword() });
-      },
-      clearError(): void {
-        patchState(store, setIdle());
-      },
-      register: rxMethod<RegisterRequest>(
-        pipe(
-          tap(() => patchState(store, setPending())),
-          switchMap((request) =>
-            http.post<AuthSuccessPayload>('/api/v1/auth/register', request).pipe(
+  withMethods((store, http = inject(HttpService)) => ({
+    toggleShowPassword(): void {
+      patchState(store, { showPassword: !store.showPassword() });
+    },
+    clearError(): void {
+      patchState(store, { resendError: null }, setIdle());
+    },
+    resetState(): void {
+      patchState(
+        store,
+        {
+          submittedEmail: null,
+          isResending: false,
+          resendMessage: null,
+          resendError: null,
+        },
+        setIdle(),
+      );
+    },
+    register: rxMethod<RegisterRequest>(
+      pipe(
+        tap(() =>
+          patchState(
+            store,
+            { resendMessage: null, resendError: null },
+            setPending(),
+          ),
+        ),
+        switchMap((request) =>
+          http.post<RegisterResponsePayload>('/api/v1/auth/register', request).pipe(
+            tapResponse({
+              next: (response) => {
+                patchState(
+                  store,
+                  {
+                    submittedEmail: response.data?.email || request.email,
+                    resendMessage: null,
+                    resendError: null,
+                  },
+                  setFulfilled(),
+                );
+              },
+              error: (error: HttpErrorResponse) => {
+                const message =
+                  error.error?.message ||
+                  (typeof error.error === 'string' ? error.error : null) ||
+                  HTTP_ERROR_MESSAGES.UNKNOWN_ERROR;
+                patchState(store, setError(message));
+              },
+            }),
+          ),
+        ),
+      ),
+    ),
+    resendVerification: rxMethod<void>(
+      pipe(
+        tap(() =>
+          patchState(store, {
+            isResending: true,
+            resendMessage: null,
+            resendError: null,
+          }),
+        ),
+        switchMap(() => {
+          const email = store.submittedEmail();
+          if (!email) {
+            patchState(store, { isResending: false });
+            return EMPTY;
+          }
+          return http
+            .post<ResendVerificationResponsePayload>('/api/v1/auth/resend-verification', {
+              email,
+            })
+            .pipe(
               tapResponse({
                 next: (response) => {
-                  patchState(store, setFulfilled());
-                  appStore.setAccessToken(response.data.accessToken);
-                  dispatcher.dispatch(userAuthenticated());
-                  void router.navigate(['/']);
+                  patchState(store, {
+                    isResending: false,
+                    resendMessage:
+                      response.data?.message ||
+                      'A new verification link has been sent to your inbox.',
+                    resendError: null,
+                  });
                 },
                 error: (error: HttpErrorResponse) => {
                   const message =
                     error.error?.message ||
                     (typeof error.error === 'string' ? error.error : null) ||
                     HTTP_ERROR_MESSAGES.UNKNOWN_ERROR;
-                  patchState(store, setError(message));
+                  patchState(store, {
+                    isResending: false,
+                    resendMessage: null,
+                    resendError: message,
+                  });
                 },
               }),
-            ),
-          ),
-        ),
+            );
+        }),
       ),
-    }),
-  ),
+    ),
+  })),
 );
 

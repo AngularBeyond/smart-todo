@@ -12,20 +12,34 @@ describe('RegisterPage with Signal Forms', () => {
   let storeMock: {
     error: ReturnType<typeof signal<string | null>>;
     isPending: ReturnType<typeof signal<boolean>>;
+    isFulfilled: ReturnType<typeof signal<boolean>>;
     showPassword: ReturnType<typeof signal<boolean>>;
+    submittedEmail: ReturnType<typeof signal<string | null>>;
+    isResending: ReturnType<typeof signal<boolean>>;
+    resendMessage: ReturnType<typeof signal<string | null>>;
+    resendError: ReturnType<typeof signal<string | null>>;
     clearError: ReturnType<typeof vi.fn>;
+    resetState: ReturnType<typeof vi.fn>;
     toggleShowPassword: ReturnType<typeof vi.fn>;
     register: ReturnType<typeof vi.fn>;
+    resendVerification: ReturnType<typeof vi.fn>;
   };
 
   beforeEach(async () => {
     storeMock = {
       error: signal<string | null>(null),
       isPending: signal<boolean>(false),
+      isFulfilled: signal<boolean>(false),
       showPassword: signal<boolean>(false),
+      submittedEmail: signal<string | null>(null),
+      isResending: signal<boolean>(false),
+      resendMessage: signal<string | null>(null),
+      resendError: signal<string | null>(null),
       clearError: vi.fn(),
+      resetState: vi.fn(),
       toggleShowPassword: vi.fn(() => storeMock.showPassword.update((val) => !val)),
       register: vi.fn(),
+      resendVerification: vi.fn(),
     };
 
     await TestBed.configureTestingModule({
@@ -244,5 +258,34 @@ describe('RegisterPage with Signal Forms', () => {
     await fixture.whenStable();
 
     expect(element.textContent).toContain('Strong');
+  });
+
+  it('should render Create account button label', () => {
+    const submitBtn = element.querySelector<HTMLButtonElement>('button[type="submit"]');
+    expect(submitBtn?.textContent).toContain('Create account');
+  });
+
+  it('should render Check your email confirmation card when fulfilled and trigger resendVerification', async () => {
+    storeMock.submittedEmail.set('jordan@example.com');
+    storeMock.isFulfilled.set(true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const card = element.querySelector('[data-testid="register-confirmation-card"]');
+    expect(card).toBeTruthy();
+    expect(card?.textContent).toContain('Check your email');
+    expect(card?.textContent).toContain('jordan@example.com');
+    expect(card?.querySelector('a[routerLink="/login"]')).toBeTruthy();
+
+    const resendBtn = element.querySelector<HTMLButtonElement>(
+      '[data-testid="resend-verification-button"]',
+    );
+    expect(resendBtn).toBeTruthy();
+    resendBtn?.click();
+    expect(storeMock.resendVerification).toHaveBeenCalled();
+
+    storeMock.resendMessage.set('A new verification link has been sent.');
+    fixture.detectChanges();
+    expect(card?.textContent).toContain('A new verification link has been sent.');
   });
 });

@@ -47,11 +47,79 @@
         </a>
       </div>
 
-      <div class="mb-8">
-        <p class="font-mono text-[10px] uppercase tracking-[0.22em] text-muted-foreground">A fresh start</p>
-        <h2 class="mt-3 text-3xl font-semibold tracking-tight">Create your space</h2>
-        <p class="mt-2 text-sm text-muted-foreground">Create your workspace and start building the Agentic way.</p>
-      </div>
+      @if (store.isFulfilled()) {
+        <!-- Confirmation Feedback Card -->
+        <div class="border border-border bg-card p-6 sm:p-8" data-testid="register-confirmation-card">
+          <div class="mb-6 flex items-center gap-3">
+            <span class="flex size-9 items-center justify-center bg-primary/10 text-primary shrink-0">
+              <svg lucideMailCheck class="size-4"></svg>
+            </span>
+            <div>
+              <h2 class="text-xl font-semibold tracking-tight">Check your email</h2>
+              <p class="text-xs text-muted-foreground">Verification link dispatched</p>
+            </div>
+          </div>
+
+          <p class="text-sm leading-relaxed text-muted-foreground">
+            We have sent a verification link to
+            <span class="font-medium text-foreground">{{ store.submittedEmail() }}</span>.
+            Click the link in your email to activate your account and enable sign-in.
+          </p>
+
+          @if (store.resendMessage(); as resendMsg) {
+            <div hlmAlert class="mt-5 flex items-start gap-3 border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+              <svg lucideCheck class="size-4 shrink-0 mt-0.5"></svg>
+              <div class="flex-1">
+                <p hlmAlertDescription>{{ resendMsg }}</p>
+              </div>
+            </div>
+          }
+
+          @if (store.resendError(); as resendErr) {
+            <div hlmAlert variant="destructive" class="mt-5 flex items-start gap-3">
+              <svg lucideCircleAlert class="size-4 shrink-0 mt-0.5 text-destructive"></svg>
+              <div class="flex-1">
+                <p hlmAlertDescription>{{ resendErr }}</p>
+              </div>
+            </div>
+          }
+
+          <div class="mt-6 space-y-3">
+            <button
+              hlmBtn
+              type="button"
+              variant="outline"
+              [disabled]="store.isResending()"
+              (click)="store.resendVerification()"
+              class="h-[42px] w-full gap-2 px-4"
+              data-testid="resend-verification-button"
+            >
+              @if (store.isResending()) {
+                <svg lucideLoader2 class="size-4 animate-spin"></svg>
+                <span>Sending verification email...</span>
+              } @else {
+                <svg lucideRefreshCw class="size-4"></svg>
+                <span>Resend verification email</span>
+              }
+            </button>
+
+            <a hlmBtn class="h-[42px] w-full px-4" routerLink="/login">Back to sign in</a>
+
+            <button
+              type="button"
+              (click)="store.resetState()"
+              class="w-full pt-1 text-center text-xs text-muted-foreground hover:text-foreground"
+            >
+              Used the wrong email? Try another address
+            </button>
+          </div>
+        </div>
+      } @else {
+        <div class="mb-8">
+          <p class="font-mono text-[10px] uppercase tracking-[0.22em] text-muted-foreground">A fresh start</p>
+          <h2 class="mt-3 text-3xl font-semibold tracking-tight">Create your space</h2>
+          <p class="mt-2 text-sm text-muted-foreground">Create your workspace and start building the Agentic way.</p>
+        </div>
 
       @if (store.error(); as errorMessage) {
         <div hlmAlert variant="destructive" class="mb-6 flex items-start gap-3">
@@ -165,7 +233,7 @@
           [disabled]="store.isPending() || !registerForm().valid()"
           class="mt-2 h-11 w-full gap-2"
         >
-          <span>{{ store.isPending() ? 'Creating your space...' : 'Create my space' }}</span>
+          <span>{{ store.isPending() ? 'Creating account...' : 'Create account' }}</span>
           <svg lucideArrowRight class="size-4"></svg>
         </button>
       </form>
@@ -181,6 +249,7 @@
       <p class="mt-8 text-center text-[11px] leading-5 text-muted-foreground">
         By continuing, you agree to our Terms of Service and Privacy Policy.
       </p>
+      }
     </div>
   </section>
 </main>
