@@ -40,7 +40,7 @@ export class AuthPage extends BasePage {
     this.registerConfirmationCard = page.locator('[data-testid="register-confirmation-card"]');
     this.checkEmailHeading = page.getByRole('heading', { name: 'Check your email' });
     this.resendVerificationButton = page.locator('[data-testid="resend-verification-button"]');
-    this.useAnotherEmailButton = page.locator('[data-testid="use-another-email-button"]');
+    this.useAnotherEmailButton = page.getByRole('button', { name: 'Used the wrong email? Try another address' });
   }
 
   async gotoLogin(): Promise<void> {
@@ -63,7 +63,7 @@ export class AuthPage extends BasePage {
     const otpCode = await createTwoFactorCodeForUser(email, code);
     const twoFactorPage = new TwoFactorPage(this.page);
     const verifyPromise = this.page.waitForResponse(
-      (res) => res.url().includes('/api/v1/auth/2fa/verify') && res.request().method() === 'POST',
+      (res) => res.url().includes('/api/v1/auth/verify-2fa') && res.request().method() === 'POST',
     );
     await twoFactorPage.verify(otpCode);
     const verifyRes = await verifyPromise;

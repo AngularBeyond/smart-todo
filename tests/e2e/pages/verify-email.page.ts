@@ -21,8 +21,8 @@ export class VerifyEmailPage extends BasePage {
     this.successHeading = page.getByRole('heading', { name: 'Email verified!' });
     this.errorHeading = page.getByRole('heading', { name: 'Verification failed' });
 
-    this.successMessage = page.locator('section p.text-muted-foreground');
-    this.errorMessage = page.locator('section p.text-muted-foreground');
+    this.successMessage = page.locator('section p.text-sm.text-muted-foreground');
+    this.errorMessage = page.locator('section p.text-sm.text-muted-foreground');
 
     this.goToTasksLink = page.getByRole('link', { name: 'Go to My Tasks' });
     this.continueToSignInLink = page.getByRole('link', { name: 'Continue to Sign In' });
