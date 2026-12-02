@@ -5,9 +5,8 @@ import { patchState, signalStore, withMethods, withState } from '@ngrx/signals';
 import { rxMethod } from '@ngrx/signals/rxjs-interop';
 import { Dispatcher } from '@ngrx/signals/events';
 import { tapResponse } from '@ngrx/operators';
-import { pipe, switchMap, tap } from 'rxjs';
+import { EMPTY, pipe, switchMap, tap } from 'rxjs';
 import {
-  ApiResponse,
   HTTP_ERROR_MESSAGES,
   HttpService,
   setError,
@@ -35,6 +34,11 @@ export interface AuthSuccessPayload {
 const initialLoginState: LoginFeatureState = {
   showPassword: false,
   isLockedOut: false,
+  isEmailUnverified: false,
+  unverifiedEmail: null,
+  isResendingVerification: false,
+  resendVerificationMessage: null,
+  resendVerificationError: null,
   attemptsRemaining: null,
   maxAttempts: 5,
 };
@@ -54,16 +58,50 @@ export const LoginStore = signalStore(
         patchState(store, { showPassword: !store.showPassword() });
       },
       clearError(): void {
-        patchState(store, { isLockedOut: false, attemptsRemaining: null }, setIdle());
+        patchState(
+          store,
+          {
+            isLockedOut: false,
+            isEmailUnverified: false,
+            unverifiedEmail: null,
+            resendVerificationMessage: null,
+            resendVerificationError: null,
+            attemptsRemaining: null,
+          },
+          setIdle(),
+        );
       },
       login: rxMethod<LoginCredentials>(
         pipe(
-          tap(() => patchState(store, { isLockedOut: false }, setPending())),
+          tap(() =>
+            patchState(
+              store,
+              {
+                isLockedOut: false,
+                isEmailUnverified: false,
+                unverifiedEmail: null,
+                resendVerificationMessage: null,
+                resendVerificationError: null,
+              },
+              setPending(),
+            ),
+          ),
           switchMap((credentials) =>
             http.post<AuthSuccessPayload>('/api/v1/auth/login', credentials).pipe(
               tapResponse({
                 next: (response) => {
-                  patchState(store, { isLockedOut: false, attemptsRemaining: null }, setFulfilled());
+                  patchState(
+                    store,
+                    {
+                      isLockedOut: false,
+                      isEmailUnverified: false,
+                      unverifiedEmail: null,
+                      resendVerificationMessage: null,
+                      resendVerificationError: null,
+                      attemptsRemaining: null,
+                    },
+                    setFulfilled(),
+                  );
                   if (response.data.requiresTwoFactor && response.data.preAuthToken) {
                     appStore.setPreAuthToken(response.data.preAuthToken);
                     void router.navigate(['/verify']);
@@ -80,7 +118,9 @@ export const LoginStore = signalStore(
                     error.error?.message ||
                     (typeof error.error === 'string' ? error.error : null) ||
                     HTTP_ERROR_MESSAGES.UNKNOWN_ERROR;
-                  const isLockedOut = error.status === 429 || /locked/i.test(message);
+                  const errorCode = error.error?.errorCode;
+                  const isEmailUnverified = errorCode === 'EMAIL_NOT_VERIFIED';
+                  const isLockedOut = !isEmailUnverified && (error.status === 429 || /locked/i.test(message));
                   const maxAttempts =
                     typeof error.error?.maxAttempts === 'number'
                       ? error.error.maxAttempts
@@ -93,13 +133,63 @@ export const LoginStore = signalStore(
 
                   patchState(
                     store,
-                    { isLockedOut, attemptsRemaining, maxAttempts },
+                    {
+                      isLockedOut,
+                      isEmailUnverified,
+                      unverifiedEmail: isEmailUnverified ? credentials.email : null,
+                      attemptsRemaining,
+                      maxAttempts,
+                    },
                     setError(message),
                   );
                 },
               }),
             ),
           ),
+        ),
+      ),
+      resendVerification: rxMethod<void>(
+        pipe(
+          tap(() =>
+            patchState(store, {
+              isResendingVerification: true,
+              resendVerificationMessage: null,
+              resendVerificationError: null,
+            }),
+          ),
+          switchMap(() => {
+            const email = store.unverifiedEmail();
+            if (!email) {
+              patchState(store, { isResendingVerification: false });
+              return EMPTY;
+            }
+            return http
+              .post<{ message: string }>('/api/v1/auth/resend-verification', { email })
+              .pipe(
+                tapResponse({
+                  next: (response) => {
+                    patchState(store, {
+                      isResendingVerification: false,
+                      resendVerificationMessage:
+                        response.data?.message ||
+                        'A new verification link has been sent to your email.',
+                      resendVerificationError: null,
+                    });
+                  },
+                  error: (error: HttpErrorResponse) => {
+                    const message =
+                      error.error?.message ||
+                      (typeof error.error === 'string' ? error.error : null) ||
+                      HTTP_ERROR_MESSAGES.UNKNOWN_ERROR;
+                    patchState(store, {
+                      isResendingVerification: false,
+                      resendVerificationMessage: null,
+                      resendVerificationError: message,
+                    });
+                  },
+                }),
+              );
+          }),
         ),
       ),
     }),

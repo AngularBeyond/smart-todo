@@ -72,6 +72,9 @@ function createNormalizedError(error: HttpErrorResponse, message: string): HttpE
   const payload: Record<string, unknown> = { message };
   if (error.error && typeof error.error === 'object') {
     const original = error.error as Record<string, unknown>;
+    if (typeof original['errorCode'] === 'string') {
+      payload['errorCode'] = original['errorCode'];
+    }
     if (typeof original['attemptsRemaining'] === 'number') {
       payload['attemptsRemaining'] = original['attemptsRemaining'];
     }

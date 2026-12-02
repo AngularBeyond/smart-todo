@@ -166,6 +166,66 @@ describe('LoginStore', () => {
       expect(store.error()).toBeNull();
     });
 
+    it('should detect EMAIL_NOT_VERIFIED and allow resending verification email', () => {
+      const errorResponse = new HttpErrorResponse({
+        status: 403,
+        error: {
+          message: 'Please verify your email address before signing in.',
+          errorCode: 'EMAIL_NOT_VERIFIED',
+        },
+      });
+      httpServiceMock.post.mockReturnValueOnce(throwError(() => errorResponse));
+
+      store.login({ email: 'pending@example.com', password: 'password123' });
+
+      expect(store.isEmailUnverified()).toBe(true);
+      expect(store.unverifiedEmail()).toBe('pending@example.com');
+      expect(store.isLockedOut()).toBe(false);
+      expect(store.error()).toBe('Please verify your email address before signing in.');
+
+      httpServiceMock.post.mockReturnValueOnce(
+        of({
+          success: true,
+          data: { message: 'A new verification link has been sent.' },
+        }),
+      );
+
+      store.resendVerification();
+
+      expect(httpServiceMock.post).toHaveBeenLastCalledWith(
+        '/api/v1/auth/resend-verification',
+        { email: 'pending@example.com' },
+      );
+      expect(store.isResendingVerification()).toBe(false);
+      expect(store.resendVerificationMessage()).toBe('A new verification link has been sent.');
+      expect(store.resendVerificationError()).toBeNull();
+    });
+
+    it('should capture resendVerificationError on 429 cooldown', () => {
+      const loginErr = new HttpErrorResponse({
+        status: 403,
+        error: {
+          message: 'Please verify your email address before signing in.',
+          errorCode: 'EMAIL_NOT_VERIFIED',
+        },
+      });
+      httpServiceMock.post.mockReturnValueOnce(throwError(() => loginErr));
+      store.login({ email: 'pending@example.com', password: 'password123' });
+
+      const cooldownErr = new HttpErrorResponse({
+        status: 429,
+        error: { message: 'Too many verification requests. Please wait 5 minutes before trying again.' },
+      });
+      httpServiceMock.post.mockReturnValueOnce(throwError(() => cooldownErr));
+
+      store.resendVerification();
+
+      expect(store.isResendingVerification()).toBe(false);
+      expect(store.resendVerificationError()).toBe(
+        'Too many verification requests. Please wait 5 minutes before trying again.',
+      );
+    });
+
     it('should fallback to UNKNOWN_ERROR if server error body is empty', () => {
       const errorResponse = new HttpErrorResponse({
         status: 500,

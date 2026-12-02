@@ -58,9 +58,42 @@
           <svg lucideCircleAlert class="size-4 shrink-0 mt-0.5 text-destructive"></svg>
           <div class="flex-1">
             <h4 hlmAlertTitle>
-              {{ store.isLockedOut() ? 'Account temporarily locked' : 'Sign-in failed' }}
+              {{
+                store.isLockedOut()
+                  ? 'Account temporarily locked'
+                  : store.isEmailUnverified()
+                    ? 'Email not verified'
+                    : 'Sign-in failed'
+              }}
             </h4>
             <p hlmAlertDescription>{{ errorMessage }}</p>
+            @if (store.isEmailUnverified()) {
+              <div class="mt-2.5 space-y-2">
+                <button
+                  type="button"
+                  [disabled]="store.isResendingVerification()"
+                  (click)="store.resendVerification()"
+                  class="inline-flex items-center gap-1.5 text-xs font-medium underline underline-offset-4 disabled:opacity-60"
+                  data-testid="login-resend-verification-button"
+                >
+                  {{
+                    store.isResendingVerification()
+                      ? 'Sending verification email...'
+                      : 'Resend verification email'
+                  }}
+                </button>
+                @if (store.resendVerificationMessage(); as resendMsg) {
+                  <p class="text-xs text-emerald-600 dark:text-emerald-400">
+                    {{ resendMsg }}
+                  </p>
+                }
+                @if (store.resendVerificationError(); as resendErr) {
+                  <p class="text-xs text-destructive">
+                    {{ resendErr }}
+                  </p>
+                }
+              </div>
+            }
             @if (store.attemptsRemaining() !== null) {
               <div class="mt-2.5 flex flex-wrap items-center gap-2" data-testid="login-attempts-indicator">
                 <div class="flex items-center gap-1" aria-hidden="true">

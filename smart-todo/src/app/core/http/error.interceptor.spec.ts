@@ -187,6 +187,7 @@ describe('errorInterceptor', () => {
     req.flush(
       {
         message: 'Invalid email or password.',
+        errorCode: 'UNAUTHORIZEDEXCEPTION',
         attemptsRemaining: 3,
         maxAttempts: 5,
       },
@@ -195,6 +196,7 @@ describe('errorInterceptor', () => {
 
     expect(actualError?.error).toEqual({
       message: 'Invalid email or password.',
+      errorCode: 'UNAUTHORIZEDEXCEPTION',
       attemptsRemaining: 3,
       maxAttempts: 5,
     });
