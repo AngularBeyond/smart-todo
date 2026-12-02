@@ -65,22 +65,15 @@ describe('AuthController', () => {
         email: 'jane@example.com',
         password: 'password123',
       };
-      const resMock: any = {};
-      const mockResult: AuthResult = {
-        accessToken: 'access-token',
-        user: {
-          id: 'u-1',
-          name: 'Jane',
-          lastName: 'Doe',
-          email: 'jane@example.com',
-          isEmailVerified: false,
-        },
+      const mockResult = {
+        message: 'Verification email sent. Please check your inbox to activate your account.',
+        email: 'jane@example.com',
       };
 
       authServiceMock.register.mockResolvedValue(mockResult);
 
-      const result = await controller.register(dto, resMock);
-      expect(authServiceMock.register).toHaveBeenCalledWith(dto, resMock);
+      const result = await controller.register(dto);
+      expect(authServiceMock.register).toHaveBeenCalledWith(dto);
       expect(result).toEqual(mockResult);
     });
   });

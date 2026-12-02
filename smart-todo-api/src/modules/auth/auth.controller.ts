@@ -1,7 +1,13 @@
 import { Body, Controller, Get, Patch, Post, Req, Res, UseGuards } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
-import { AuthService, AuthResult, LoginResult, RefreshResult } from './auth.service.js';
+import {
+  AuthService,
+  AuthResult,
+  LoginResult,
+  RefreshResult,
+  RegisterResult,
+} from './auth.service.js';
 import { RegisterDto } from './dto/register.dto.js';
 import { LoginDto } from './dto/login.dto.js';
 import { ChangePasswordDto } from './dto/change-password.dto.js';
@@ -21,11 +27,8 @@ export class AuthController {
 
   @Throttle({ auth: { limit: 40, ttl: 60000 } })
   @Post('register')
-  async register(
-    @Body() dto: RegisterDto,
-    @Res({ passthrough: true }) res: Response,
-  ): Promise<AuthResult> {
-    return this.authService.register(dto, res);
+  async register(@Body() dto: RegisterDto): Promise<RegisterResult> {
+    return this.authService.register(dto);
   }
 
   @Throttle({ auth: { limit: 40, ttl: 60000 } })

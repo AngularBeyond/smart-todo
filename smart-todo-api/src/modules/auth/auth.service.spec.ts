@@ -8,6 +8,7 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 import { EmailService } from '../email/email.service.js';
 import { VerificationTokenRepository } from './verification-token.repository.js';
 import { PasswordResetTokenRepository } from './password-reset-token.repository.js';
+import { PendingRegistrationRepository } from './pending-registration.repository.js';
 import { TwoFactorCodeRepository } from './two-factor-code.repository.js';
 import { TwoFactorService } from './two-factor.service.js';
 
@@ -19,6 +20,7 @@ describe('AuthService', () => {
   let emailServiceMock: any;
   let verificationTokenRepoMock: any;
   let passwordResetTokenRepoMock: any;
+  let pendingRegistrationRepoMock: any;
   let twoFactorCodeRepoMock: any;
   let twoFactorServiceMock: any;
 
@@ -65,6 +67,15 @@ describe('AuthService', () => {
       resetUserPasswordAndRevokeSessions: vi.fn(),
     };
 
+    pendingRegistrationRepoMock = {
+      findByEmail: vi.fn().mockResolvedValue(null),
+      findValidByTokenHash: vi.fn(),
+      upsertPending: vi.fn(),
+      updateTokenAndCooldown: vi.fn(),
+      deleteById: vi.fn(),
+      deleteByEmail: vi.fn(),
+    };
+
     twoFactorCodeRepoMock = {
       createCode: vi.fn(),
       findActiveCodeByUserId: vi.fn(),
@@ -90,6 +101,7 @@ describe('AuthService', () => {
         { provide: EmailService, useValue: emailServiceMock },
         { provide: VerificationTokenRepository, useValue: verificationTokenRepoMock },
         { provide: PasswordResetTokenRepository, useValue: passwordResetTokenRepoMock },
+        { provide: PendingRegistrationRepository, useValue: pendingRegistrationRepoMock },
         { provide: TwoFactorCodeRepository, useValue: twoFactorCodeRepoMock },
         { provide: TwoFactorService, useValue: twoFactorServiceMock },
       ],
@@ -102,141 +114,197 @@ describe('AuthService', () => {
     expect(service).toBeDefined();
   });
 
-  it('should throw ConflictException if email is already taken', async () => {
+  it('should throw ConflictException if email is already taken in users', async () => {
     prismaMock.user.findUnique.mockResolvedValue({ id: 'existing-id' });
-    const resMock: any = { cookie: vi.fn() };
 
     await expect(
-      service.register(
-        {
-          name: 'Jane',
-          lastName: 'Doe',
-          email: 'jane@example.com',
-          password: 'password123',
-        },
-        resMock,
-      ),
-    ).rejects.toThrow(ConflictException);
-
-    expect(prismaMock.$transaction).not.toHaveBeenCalled();
-  });
-
-  it('should register a new user, create verification token, send verification email and return tokens', async () => {
-    prismaMock.user.findUnique.mockResolvedValue(null);
-
-    const mockUser = {
-      id: 'new-user-id',
-      name: 'Jane',
-      lastName: 'Doe',
-      email: 'jane@example.com',
-      isEmailVerified: false,
-    };
-
-    const tokenCreateSpy = vi.fn().mockResolvedValue({ id: 'evt-1' });
-
-    prismaMock.$transaction.mockImplementation(async (callback: any) => {
-      const txMock = {
-        user: { create: vi.fn().mockResolvedValue(mockUser) },
-        todoList: { create: vi.fn().mockResolvedValue({ id: 'list-1', name: 'My Tasks' }) },
-        todoItem: { createMany: vi.fn().mockResolvedValue({ count: 5 }) },
-        refreshToken: { create: vi.fn().mockResolvedValue({ id: 'rt-1' }) },
-        emailVerificationToken: { create: tokenCreateSpy },
-      };
-      return callback(txMock);
-    });
-
-    const cookieSpy = vi.fn();
-    const resMock: any = { cookie: cookieSpy };
-
-    const result = await service.register(
-      {
+      service.register({
         name: 'Jane',
         lastName: 'Doe',
         email: 'jane@example.com',
         password: 'password123',
-      },
-      resMock,
-    );
+      }),
+    ).rejects.toThrow(ConflictException);
 
-    expect(result.accessToken).toBe('mock-access-token');
-    expect(result.user).toEqual({
-      id: 'new-user-id',
+    expect(pendingRegistrationRepoMock.upsertPending).not.toHaveBeenCalled();
+  });
+
+  it('should store pending registration, send verification email, and return confirmation without tokens', async () => {
+    prismaMock.user.findUnique.mockResolvedValue(null);
+    pendingRegistrationRepoMock.findByEmail.mockResolvedValue(null);
+    pendingRegistrationRepoMock.upsertPending.mockResolvedValue({ id: 'pending-1' });
+
+    const result = await service.register({
       name: 'Jane',
       lastName: 'Doe',
-      email: 'jane@example.com',
-      isEmailVerified: false,
+      email: 'Jane@Example.com',
+      password: 'password123',
     });
-    expect(tokenCreateSpy).toHaveBeenCalledWith({
-      data: {
-        userId: 'new-user-id',
+
+    expect(result).toEqual({
+      message: 'Verification email sent. Please check your inbox to activate your account.',
+      email: 'jane@example.com',
+    });
+    expect(pendingRegistrationRepoMock.upsertPending).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: 'Jane',
+        lastName: 'Doe',
+        email: 'jane@example.com',
+        passwordHash: expect.any(String),
         tokenHash: expect.any(String),
         expiresAt: expect.any(Date),
-      },
-    });
+        attempts: 1,
+        cooldownUntil: null,
+      }),
+    );
     expect(emailServiceMock.sendVerificationEmail).toHaveBeenCalledWith(
       'jane@example.com',
       'Jane',
       expect.stringMatching(/^http:\/\/localhost:4200\/verify-email\?token=[a-f0-9]{64}$/),
       24,
     );
-    expect(cookieSpy).toHaveBeenCalledWith(
-      'refresh_token',
-      expect.any(String),
+    expect(prismaMock.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('should overwrite existing pending registration and set 5-minute cooldown on 3rd attempt', async () => {
+    prismaMock.user.findUnique.mockResolvedValue(null);
+    pendingRegistrationRepoMock.findByEmail.mockResolvedValue({
+      id: 'pending-1',
+      email: 'jane@example.com',
+      attempts: 2,
+      cooldownUntil: null,
+    });
+    pendingRegistrationRepoMock.upsertPending.mockResolvedValue({ id: 'pending-1' });
+
+    await service.register({
+      name: 'Jane Updated',
+      lastName: 'Doe',
+      email: 'jane@example.com',
+      password: 'newpassword123',
+    });
+
+    expect(pendingRegistrationRepoMock.upsertPending).toHaveBeenCalledWith(
       expect.objectContaining({
-        httpOnly: true,
-        path: '/api/v1/auth',
+        name: 'Jane Updated',
+        attempts: 3,
+        cooldownUntil: expect.any(Date),
       }),
     );
   });
 
-  it('should register successfully even if verification email sending fails', async () => {
+  it('should reject re-registration with 429 when 5-minute cooldown is active', async () => {
     prismaMock.user.findUnique.mockResolvedValue(null);
+    pendingRegistrationRepoMock.findByEmail.mockResolvedValue({
+      id: 'pending-1',
+      email: 'jane@example.com',
+      attempts: 3,
+      cooldownUntil: new Date(Date.now() + 4 * 60 * 1000),
+    });
 
-    const mockUser = {
-      id: 'new-user-id-2',
+    await expect(
+      service.register({
+        name: 'Jane',
+        lastName: 'Doe',
+        email: 'jane@example.com',
+        password: 'password123',
+      }),
+    ).rejects.toThrow(/Too many verification requests.*4 minutes/);
+
+    expect(pendingRegistrationRepoMock.upsertPending).not.toHaveBeenCalled();
+  });
+
+  it('should reset attempts to 1 after 5-minute cooldown has elapsed', async () => {
+    prismaMock.user.findUnique.mockResolvedValue(null);
+    pendingRegistrationRepoMock.findByEmail.mockResolvedValue({
+      id: 'pending-1',
+      email: 'jane@example.com',
+      attempts: 3,
+      cooldownUntil: new Date(Date.now() - 1000),
+    });
+    pendingRegistrationRepoMock.upsertPending.mockResolvedValue({ id: 'pending-1' });
+
+    await service.register({
+      name: 'Jane',
+      lastName: 'Doe',
+      email: 'jane@example.com',
+      password: 'password123',
+    });
+
+    expect(pendingRegistrationRepoMock.upsertPending).toHaveBeenCalledWith(
+      expect.objectContaining({
+        attempts: 1,
+        cooldownUntil: null,
+      }),
+    );
+  });
+
+  it('should register pending user successfully even if verification email sending fails', async () => {
+    prismaMock.user.findUnique.mockResolvedValue(null);
+    pendingRegistrationRepoMock.findByEmail.mockResolvedValue(null);
+    pendingRegistrationRepoMock.upsertPending.mockResolvedValue({ id: 'pending-2' });
+    emailServiceMock.sendVerificationEmail.mockRejectedValue(new Error('SES Connection Timeout'));
+
+    const result = await service.register({
       name: 'Bob',
       lastName: 'Smith',
       email: 'bob@example.com',
-      isEmailVerified: false,
-    };
-
-    prismaMock.$transaction.mockImplementation(async (callback: any) => {
-      const txMock = {
-        user: { create: vi.fn().mockResolvedValue(mockUser) },
-        todoList: { create: vi.fn().mockResolvedValue({ id: 'list-2', name: 'My Tasks' }) },
-        todoItem: { createMany: vi.fn().mockResolvedValue({ count: 5 }) },
-        refreshToken: { create: vi.fn().mockResolvedValue({ id: 'rt-2' }) },
-        emailVerificationToken: { create: vi.fn().mockResolvedValue({ id: 'evt-2' }) },
-      };
-      return callback(txMock);
+      password: 'password123',
     });
 
-    emailServiceMock.sendVerificationEmail.mockRejectedValue(new Error('SES Connection Timeout'));
-
-    const resMock: any = { cookie: vi.fn() };
-
-    const result = await service.register(
-      {
-        name: 'Bob',
-        lastName: 'Smith',
-        email: 'bob@example.com',
-        password: 'password123',
-      },
-      resMock,
-    );
-
-    expect(result.accessToken).toBe('mock-access-token');
-    expect(result.user.id).toBe('new-user-id-2');
+    expect(result).toEqual({
+      message: 'Verification email sent. Please check your inbox to activate your account.',
+      email: 'bob@example.com',
+    });
   });
 
   describe('login', () => {
-    it('should throw UnauthorizedException if user not found', async () => {
+    it('should throw UnauthorizedException if user not found in users or pending_registrations', async () => {
       prismaMock.user.findUnique.mockResolvedValue(null);
+      pendingRegistrationRepoMock.findByEmail.mockResolvedValue(null);
       const resMock: any = { cookie: vi.fn() };
 
       await expect(
         service.login({ email: 'unknown@example.com', password: 'password123' }, resMock),
-      ).rejects.toThrow();
+      ).rejects.toThrow('Invalid email or password.');
+    });
+
+    it('should throw ForbiddenException EMAIL_NOT_VERIFIED when pending user logs in with valid password', async () => {
+      const mockPasswordHash = await import('@node-rs/argon2').then((m) => m.hash('password123'));
+      prismaMock.user.findUnique.mockResolvedValue(null);
+      pendingRegistrationRepoMock.findByEmail.mockResolvedValue({
+        id: 'pending-1',
+        email: 'pending@example.com',
+        passwordHash: mockPasswordHash,
+      });
+
+      const resMock: any = { cookie: vi.fn() };
+      let caught: any;
+      try {
+        await service.login({ email: 'pending@example.com', password: 'password123' }, resMock);
+      } catch (err) {
+        caught = err;
+      }
+
+      expect(caught?.getStatus()).toBe(403);
+      expect(caught?.getResponse()).toEqual({
+        message: 'Please verify your email address before signing in.',
+        errorCode: 'EMAIL_NOT_VERIFIED',
+      });
+    });
+
+    it('should throw UnauthorizedException when pending user logs in with wrong password', async () => {
+      const mockPasswordHash = await import('@node-rs/argon2').then((m) => m.hash('password123'));
+      prismaMock.user.findUnique.mockResolvedValue(null);
+      pendingRegistrationRepoMock.findByEmail.mockResolvedValue({
+        id: 'pending-1',
+        email: 'pending@example.com',
+        passwordHash: mockPasswordHash,
+      });
+
+      const resMock: any = { cookie: vi.fn() };
+      await expect(
+        service.login({ email: 'pending@example.com', password: 'wrongpassword' }, resMock),
+      ).rejects.toThrow('Invalid email or password.');
     });
 
     it('should login user, update lastLoginAt, set cookie and return tokens', async () => {
@@ -515,71 +583,88 @@ describe('AuthService', () => {
       );
     });
 
-    it('should throw BadRequestException if token is not found or expired', async () => {
-      verificationTokenRepoMock.findValidToken.mockResolvedValue(null);
+    it('should throw BadRequestException if pending token is not found or expired', async () => {
+      pendingRegistrationRepoMock.findValidByTokenHash.mockResolvedValue(null);
 
       await expect(service.verifyEmail({ token: 'invalid-or-expired-token' })).rejects.toThrow(
         'Invalid or expired verification token.',
       );
     });
 
-    it('should mark email as verified and delete token if valid', async () => {
-      verificationTokenRepoMock.findValidToken.mockResolvedValue({
-        id: 'token-123',
-        userId: 'user-123',
+    it('should create user with default 2FA, seed My Tasks list, and delete pending record when valid', async () => {
+      const mockPending = {
+        id: 'pending-123',
+        name: 'Jane',
+        lastName: 'Doe',
+        email: 'jane@example.com',
+        passwordHash: 'hashed-pw',
         tokenHash: 'hash-abc',
-        user: {
-          id: 'user-123',
-          email: 'jane@example.com',
-          name: 'Jane',
-          isEmailVerified: false,
-        },
-      });
+      };
+      pendingRegistrationRepoMock.findValidByTokenHash.mockResolvedValue(mockPending);
+      prismaMock.user.findUnique.mockResolvedValue(null);
+
+      const userCreateSpy = vi.fn().mockResolvedValue({ id: 'user-123' });
+      const listCreateSpy = vi.fn().mockResolvedValue({ id: 'list-123' });
+      const todoCreateManySpy = vi.fn().mockResolvedValue({ count: 5 });
+      const pendingDeleteSpy = vi.fn().mockResolvedValue({ id: 'pending-123' });
+
+      prismaMock.$transaction.mockImplementation(async (callback: any) =>
+        callback({
+          user: { create: userCreateSpy },
+          todoList: { create: listCreateSpy },
+          todoItem: { createMany: todoCreateManySpy },
+          pendingRegistration: { delete: pendingDeleteSpy },
+        }),
+      );
 
       const result = await service.verifyEmail({ token: 'valid-raw-token' });
 
-      expect(verificationTokenRepoMock.verifyUserEmail).toHaveBeenCalledWith(
-        'user-123',
-        'token-123',
-      );
-      expect(result).toEqual({ message: 'Email verified successfully.' });
+      expect(userCreateSpy).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          name: 'Jane',
+          lastName: 'Doe',
+          email: 'jane@example.com',
+          passwordHash: 'hashed-pw',
+          isEmailVerified: true,
+          isTwoFactorEnabled: true,
+        }),
+      });
+      expect(listCreateSpy).toHaveBeenCalled();
+      expect(todoCreateManySpy).toHaveBeenCalled();
+      expect(pendingDeleteSpy).toHaveBeenCalledWith({ where: { id: 'pending-123' } });
+      expect(result).toEqual({ message: 'Email verified successfully. You can now sign in.' });
     });
 
-    it('should delete token and return success if user was already verified', async () => {
-      verificationTokenRepoMock.findValidToken.mockResolvedValue({
-        id: 'token-456',
-        userId: 'user-456',
-        tokenHash: 'hash-def',
-        user: {
-          id: 'user-456',
-          email: 'jane@example.com',
-          name: 'Jane',
-          isEmailVerified: true,
-        },
+    it('should delete pending record and return success if user already exists', async () => {
+      pendingRegistrationRepoMock.findValidByTokenHash.mockResolvedValue({
+        id: 'pending-456',
+        email: 'jane@example.com',
       });
+      prismaMock.user.findUnique.mockResolvedValue({ id: 'user-456' });
 
       const result = await service.verifyEmail({ token: 'valid-token' });
 
-      expect(verificationTokenRepoMock.deleteTokenById).toHaveBeenCalledWith('token-456');
-      expect(verificationTokenRepoMock.verifyUserEmail).not.toHaveBeenCalled();
-      expect(result).toEqual({ message: 'Email verified successfully.' });
+      expect(pendingRegistrationRepoMock.deleteById).toHaveBeenCalledWith('pending-456');
+      expect(prismaMock.$transaction).not.toHaveBeenCalled();
+      expect(result).toEqual({ message: 'Email verified successfully. You can now sign in.' });
     });
   });
 
   describe('resendVerification', () => {
-    it('should return success message without error if user does not exist (anti-enumeration)', async () => {
+    it('should return success message without error if pending registration does not exist (anti-enumeration)', async () => {
       prismaMock.user.findUnique.mockResolvedValue(null);
+      pendingRegistrationRepoMock.findByEmail.mockResolvedValue(null);
 
       const result = await service.resendVerification({ email: 'nonexistent@example.com' });
 
       expect(result).toEqual({
         message: 'If an unverified account exists with that email, a new verification link has been sent.',
       });
-      expect(verificationTokenRepoMock.createToken).not.toHaveBeenCalled();
+      expect(pendingRegistrationRepoMock.updateTokenAndCooldown).not.toHaveBeenCalled();
       expect(emailServiceMock.sendVerificationEmail).not.toHaveBeenCalled();
     });
 
-    it('should return success message without sending email if user is already verified', async () => {
+    it('should return success message without sending email if user is already verified in users', async () => {
       prismaMock.user.findUnique.mockResolvedValue({
         id: 'user-verified',
         email: 'verified@example.com',
@@ -591,25 +676,30 @@ describe('AuthService', () => {
       expect(result).toEqual({
         message: 'If an unverified account exists with that email, a new verification link has been sent.',
       });
-      expect(verificationTokenRepoMock.createToken).not.toHaveBeenCalled();
+      expect(pendingRegistrationRepoMock.updateTokenAndCooldown).not.toHaveBeenCalled();
       expect(emailServiceMock.sendVerificationEmail).not.toHaveBeenCalled();
     });
 
-    it('should invalidate old tokens, generate fresh token, and dispatch email for unverified user', async () => {
-      prismaMock.user.findUnique.mockResolvedValue({
-        id: 'user-unverified',
+    it('should rotate token, increment attempts, and dispatch email for pending user', async () => {
+      prismaMock.user.findUnique.mockResolvedValue(null);
+      pendingRegistrationRepoMock.findByEmail.mockResolvedValue({
+        id: 'pending-unverified',
         email: 'unverified@example.com',
         name: 'Alex',
-        isEmailVerified: false,
+        attempts: 1,
+        cooldownUntil: null,
       });
 
       const result = await service.resendVerification({ email: 'unverified@example.com' });
 
-      expect(verificationTokenRepoMock.deleteTokensByUserId).toHaveBeenCalledWith('user-unverified');
-      expect(verificationTokenRepoMock.createToken).toHaveBeenCalledWith(
-        'user-unverified',
-        expect.any(String),
-        expect.any(Date),
+      expect(pendingRegistrationRepoMock.updateTokenAndCooldown).toHaveBeenCalledWith(
+        'pending-unverified',
+        expect.objectContaining({
+          tokenHash: expect.any(String),
+          expiresAt: expect.any(Date),
+          attempts: 2,
+          cooldownUntil: null,
+        }),
       );
       expect(emailServiceMock.sendVerificationEmail).toHaveBeenCalledWith(
         'unverified@example.com',
@@ -622,12 +712,29 @@ describe('AuthService', () => {
       });
     });
 
-    it('should handle email dispatch error gracefully during resend', async () => {
-      prismaMock.user.findUnique.mockResolvedValue({
-        id: 'user-unverified',
+    it('should reject resend with 429 when 5-minute cooldown is active', async () => {
+      prismaMock.user.findUnique.mockResolvedValue(null);
+      pendingRegistrationRepoMock.findByEmail.mockResolvedValue({
+        id: 'pending-unverified',
         email: 'unverified@example.com',
         name: 'Alex',
-        isEmailVerified: false,
+        attempts: 3,
+        cooldownUntil: new Date(Date.now() + 3 * 60 * 1000),
+      });
+
+      await expect(
+        service.resendVerification({ email: 'unverified@example.com' }),
+      ).rejects.toThrow(/Too many verification requests.*3 minutes/);
+    });
+
+    it('should handle email dispatch error gracefully during resend', async () => {
+      prismaMock.user.findUnique.mockResolvedValue(null);
+      pendingRegistrationRepoMock.findByEmail.mockResolvedValue({
+        id: 'pending-unverified',
+        email: 'unverified@example.com',
+        name: 'Alex',
+        attempts: 1,
+        cooldownUntil: null,
       });
 
       emailServiceMock.sendVerificationEmail.mockRejectedValue(new Error('SES Down'));

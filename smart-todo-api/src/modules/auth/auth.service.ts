@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   HttpException,
   HttpStatus,
   Injectable,
@@ -25,8 +26,14 @@ import { ResendTwoFactorDto } from './dto/resend-two-factor.dto.js';
 import { EmailService } from '../email/email.service.js';
 import { VerificationTokenRepository } from './verification-token.repository.js';
 import { PasswordResetTokenRepository } from './password-reset-token.repository.js';
+import { PendingRegistrationRepository } from './pending-registration.repository.js';
 import { TwoFactorCodeRepository } from './two-factor-code.repository.js';
 import { TwoFactorService } from './two-factor.service.js';
+
+export interface RegisterResult {
+  message: string;
+  email: string;
+}
 
 export interface UserResponse {
   id: string;
@@ -63,6 +70,11 @@ export const MAX_FAILED_LOGIN_ATTEMPTS = 5;
 export const ACCOUNT_LOCKOUT_DURATION_MINUTES = 30;
 export const ACCOUNT_LOCKOUT_DURATION_MS = ACCOUNT_LOCKOUT_DURATION_MINUTES * 60 * 1000;
 
+export const VERIFICATION_MAX_ATTEMPTS = 3;
+export const VERIFICATION_COOLDOWN_MINUTES = 5;
+export const VERIFICATION_COOLDOWN_MS = VERIFICATION_COOLDOWN_MINUTES * 60 * 1000;
+export const VERIFICATION_TOKEN_TTL_MS = 24 * 60 * 60 * 1000;
+
 @Injectable()
 export class AuthService {
   private readonly logger = new Logger(AuthService.name);
@@ -74,140 +86,93 @@ export class AuthService {
     private readonly emailService: EmailService,
     private readonly verificationTokenRepo: VerificationTokenRepository,
     private readonly passwordResetTokenRepo: PasswordResetTokenRepository,
+    private readonly pendingRegistrationRepo: PendingRegistrationRepository,
     private readonly twoFactorCodeRepo: TwoFactorCodeRepository,
     private readonly twoFactorService: TwoFactorService,
   ) {}
 
-  async register(dto: RegisterDto, res: Response): Promise<AuthResult> {
-    const existing = await this.prisma.user.findUnique({
-      where: { email: dto.email },
+  private buildVerificationUrl(rawToken: string): string {
+    const frontendUrls = this.configService.get<string>('FRONTEND_URL') || 'http://localhost:4200';
+    const primaryFrontendUrl = frontendUrls.split(',')[0].trim().replace(/\/+$/, '');
+    return `${primaryFrontendUrl}/verify-email?token=${rawToken}`;
+  }
+
+  private resolveVerificationAttempts(
+    existing: { attempts: number; cooldownUntil: Date | null } | null,
+  ): { attempts: number; cooldownUntil: Date | null } {
+    if (!existing) {
+      return { attempts: 1, cooldownUntil: null };
+    }
+
+    const now = Date.now();
+    if (existing.cooldownUntil && existing.cooldownUntil.getTime() > now) {
+      const remainingMinutes = Math.max(
+        1,
+        Math.ceil((existing.cooldownUntil.getTime() - now) / 60000),
+      );
+      throw new HttpException(
+        `Too many verification requests. Please wait ${remainingMinutes} minute${remainingMinutes === 1 ? '' : 's'} before trying again.`,
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+
+    // Reset counter once a previous cooldown window has elapsed
+    const nextAttempts =
+      existing.cooldownUntil && existing.cooldownUntil.getTime() <= now
+        ? 1
+        : existing.attempts + 1;
+
+    const cooldownUntil =
+      nextAttempts >= VERIFICATION_MAX_ATTEMPTS
+        ? new Date(now + VERIFICATION_COOLDOWN_MS)
+        : null;
+
+    return { attempts: nextAttempts, cooldownUntil };
+  }
+
+  async register(dto: RegisterDto): Promise<RegisterResult> {
+    const email = dto.email.toLowerCase().trim();
+    const existingUser = await this.prisma.user.findUnique({
+      where: { email },
     });
 
-    if (existing) {
+    if (existingUser) {
       throw new ConflictException('An account with this email already exists.');
     }
 
+    const existingPending = await this.pendingRegistrationRepo.findByEmail(email);
+    const { attempts, cooldownUntil } = this.resolveVerificationAttempts(existingPending);
+
     const passwordHash = await argon2.hash(dto.password);
-    const rawRefreshToken = randomBytes(40).toString('hex');
-    const tokenHash = createHash('sha256').update(rawRefreshToken).digest('hex');
-    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000); // 7 days
-
     const rawVerificationToken = randomBytes(32).toString('hex');
-    const verificationTokenHash = createHash('sha256').update(rawVerificationToken).digest('hex');
-    const verificationExpiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24 hours
+    const tokenHash = createHash('sha256').update(rawVerificationToken).digest('hex');
+    const expiresAt = new Date(Date.now() + VERIFICATION_TOKEN_TTL_MS);
 
-    const user = await this.prisma.$transaction(async (tx) => {
-      const newUser = await tx.user.create({
-        data: {
-          name: dto.name,
-          lastName: dto.lastName,
-          email: dto.email,
-          passwordHash,
-          lastLoginAt: new Date(),
-        },
-      });
-
-      const defaultList = await tx.todoList.create({
-        data: {
-          userId: newUser.id,
-          name: 'My Tasks',
-          isStarred: false,
-          order: 1000,
-        },
-      });
-
-      await tx.todoItem.createMany({
-        data: [
-          {
-            listId: defaultList.id,
-            userId: newUser.id,
-            text: 'Welcome! Click or tap on any task text to edit it inline.',
-            isCompleted: false,
-            order: 1000,
-          },
-          {
-            listId: defaultList.id,
-            userId: newUser.id,
-            text: 'Use the drag handle on the left to reorder your active tasks.',
-            isCompleted: false,
-            order: 2000,
-          },
-          {
-            listId: defaultList.id,
-            userId: newUser.id,
-            text: 'Create a new list in the sidebar or star your favorite list to pin it to the top.',
-            isCompleted: false,
-            order: 3000,
-          },
-          {
-            listId: defaultList.id,
-            userId: newUser.id,
-            text: 'Click the list title at the top of this page to rename or delete the list.',
-            isCompleted: false,
-            order: 4000,
-          },
-          {
-            listId: defaultList.id,
-            userId: newUser.id,
-            text: 'Create your Smart TODO account.',
-            isCompleted: true,
-            order: 5000,
-          },
-        ],
-      });
-
-      await tx.refreshToken.create({
-        data: {
-          userId: newUser.id,
-          tokenHash,
-          expiresAt,
-        },
-      });
-
-      await tx.emailVerificationToken.create({
-        data: {
-          userId: newUser.id,
-          tokenHash: verificationTokenHash,
-          expiresAt: verificationExpiresAt,
-        },
-      });
-
-      return newUser;
+    await this.pendingRegistrationRepo.upsertPending({
+      name: dto.name,
+      lastName: dto.lastName,
+      email,
+      passwordHash,
+      tokenHash,
+      expiresAt,
+      attempts,
+      cooldownUntil,
     });
 
-    this.setRefreshTokenCookie(res, rawRefreshToken);
-
-    // Build verification URL and dispatch email asynchronously
-    const frontendUrls = this.configService.get<string>('FRONTEND_URL') || 'http://localhost:4200';
-    const primaryFrontendUrl = frontendUrls.split(',')[0].trim().replace(/\/+$/, '');
-    const verifyUrl = `${primaryFrontendUrl}/verify-email?token=${rawVerificationToken}`;
+    const verifyUrl = this.buildVerificationUrl(rawVerificationToken);
 
     try {
-      await this.emailService.sendVerificationEmail(
-        user.email,
-        user.name,
-        verifyUrl,
-        24,
-      );
+      await this.emailService.sendVerificationEmail(email, dto.name, verifyUrl, 24);
     } catch (emailError) {
       this.logger.error(
-        `Failed to dispatch registration verification email to ${user.email}: ${(emailError as Error).message}`,
+        `Failed to dispatch registration verification email to ${email}: ${(emailError as Error).message}`,
         (emailError as Error).stack,
       );
     }
 
-    const payload = { sub: user.id, email: user.email };
-    const accessToken = await this.jwtService.signAsync(payload);
-
     return {
-      accessToken,
-      user: {
-        id: user.id,
-        name: user.name,
-        lastName: user.lastName,
-        email: user.email,
-        isEmailVerified: false,
-      },
+      message: 'Verification email sent. Please check your inbox to activate your account.',
+      email,
     };
   }
 
@@ -237,11 +202,22 @@ export class AuthService {
   }
 
   async login(dto: LoginDto, res: Response): Promise<LoginResult> {
+    const normalizedEmail = dto.email.toLowerCase().trim();
     const user = await this.prisma.user.findUnique({
-      where: { email: dto.email },
+      where: { email: normalizedEmail },
     });
 
     if (!user) {
+      const pending = await this.pendingRegistrationRepo.findByEmail(normalizedEmail);
+      if (pending) {
+        const isPendingPasswordValid = await argon2.verify(pending.passwordHash, dto.password);
+        if (isPendingPasswordValid) {
+          throw new ForbiddenException({
+            message: 'Please verify your email address before signing in.',
+            errorCode: 'EMAIL_NOT_VERIFIED',
+          });
+        }
+      }
       throw new UnauthorizedException('Invalid email or password.');
     }
 
@@ -621,64 +597,131 @@ export class AuthService {
     }
 
     const tokenHash = createHash('sha256').update(rawToken).digest('hex');
-    const tokenRecord = await this.verificationTokenRepo.findValidToken(tokenHash);
+    const pending = await this.pendingRegistrationRepo.findValidByTokenHash(tokenHash);
 
-    if (!tokenRecord) {
+    if (!pending) {
       throw new BadRequestException('Invalid or expired verification token.');
     }
 
-    if (tokenRecord.user.isEmailVerified) {
-      await this.verificationTokenRepo.deleteTokenById(tokenRecord.id);
-      return { message: 'Email verified successfully.' };
+    const existingUser = await this.prisma.user.findUnique({
+      where: { email: pending.email },
+    });
+
+    if (existingUser) {
+      await this.pendingRegistrationRepo.deleteById(pending.id);
+      return { message: 'Email verified successfully. You can now sign in.' };
     }
 
-    await this.verificationTokenRepo.verifyUserEmail(tokenRecord.userId, tokenRecord.id);
-    return { message: 'Email verified successfully.' };
+    await this.prisma.$transaction(async (tx) => {
+      const newUser = await tx.user.create({
+        data: {
+          name: pending.name,
+          lastName: pending.lastName,
+          email: pending.email,
+          passwordHash: pending.passwordHash,
+          isEmailVerified: true,
+          emailVerifiedAt: new Date(),
+          isTwoFactorEnabled: true,
+          lastLoginAt: new Date(),
+        },
+      });
+
+      const defaultList = await tx.todoList.create({
+        data: {
+          userId: newUser.id,
+          name: 'My Tasks',
+          isStarred: false,
+          order: 1000,
+        },
+      });
+
+      await tx.todoItem.createMany({
+        data: [
+          {
+            listId: defaultList.id,
+            userId: newUser.id,
+            text: 'Welcome! Click or tap on any task text to edit it inline.',
+            isCompleted: false,
+            order: 1000,
+          },
+          {
+            listId: defaultList.id,
+            userId: newUser.id,
+            text: 'Use the drag handle on the left to reorder your active tasks.',
+            isCompleted: false,
+            order: 2000,
+          },
+          {
+            listId: defaultList.id,
+            userId: newUser.id,
+            text: 'Create a new list in the sidebar or star your favorite list to pin it to the top.',
+            isCompleted: false,
+            order: 3000,
+          },
+          {
+            listId: defaultList.id,
+            userId: newUser.id,
+            text: 'Click the list title at the top of this page to rename or delete the list.',
+            isCompleted: false,
+            order: 4000,
+          },
+          {
+            listId: defaultList.id,
+            userId: newUser.id,
+            text: 'Create your Smart TODO account.',
+            isCompleted: true,
+            order: 5000,
+          },
+        ],
+      });
+
+      await tx.pendingRegistration.delete({
+        where: { id: pending.id },
+      });
+    });
+
+    return { message: 'Email verified successfully. You can now sign in.' };
   }
 
   async resendVerification(dto: ResendVerificationDto): Promise<{ message: string }> {
     const email = dto.email.toLowerCase().trim();
-    const user = await this.prisma.user.findUnique({
-      where: { email },
-    });
-
     const successMessage =
       'If an unverified account exists with that email, a new verification link has been sent.';
 
-    // Defend against account enumeration: return success even if user not found or already verified
-    if (!user || user.isEmailVerified) {
+    const existingUser = await this.prisma.user.findUnique({
+      where: { email },
+    });
+
+    // Defend against account enumeration: return generic success if already verified
+    if (existingUser) {
       return { message: successMessage };
     }
 
-    // Delete existing tokens for this user
-    await this.verificationTokenRepo.deleteTokensByUserId(user.id);
+    const pending = await this.pendingRegistrationRepo.findByEmail(email);
+    if (!pending) {
+      return { message: successMessage };
+    }
 
-    // Generate new secure 32-byte token and hash
+    const { attempts, cooldownUntil } = this.resolveVerificationAttempts(pending);
+
     const rawVerificationToken = randomBytes(32).toString('hex');
-    const verificationTokenHash = createHash('sha256').update(rawVerificationToken).digest('hex');
-    const verificationExpiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24 hours
+    const tokenHash = createHash('sha256').update(rawVerificationToken).digest('hex');
+    const expiresAt = new Date(Date.now() + VERIFICATION_TOKEN_TTL_MS);
 
-    await this.verificationTokenRepo.createToken(
-      user.id,
-      verificationTokenHash,
-      verificationExpiresAt,
-    );
+    await this.pendingRegistrationRepo.updateTokenAndCooldown(pending.id, {
+      tokenHash,
+      expiresAt,
+      attempts,
+      cooldownUntil,
+    });
 
-    // Build URL and send verification email
-    const frontendUrls = this.configService.get<string>('FRONTEND_URL') || 'http://localhost:4200';
-    const primaryFrontendUrl = frontendUrls.split(',')[0].trim().replace(/\/+$/, '');
-    const verifyUrl = `${primaryFrontendUrl}/verify-email?token=${rawVerificationToken}`;
+    const verifyUrl = this.buildVerificationUrl(rawVerificationToken);
 
     try {
-      await this.emailService.sendVerificationEmail(
-        user.email,
-        user.name,
-        verifyUrl,
-        24,
-      );
+      await this.emailService.sendVerificationEmail(pending.email, pending.name, verifyUrl, 24);
     } catch (emailError) {
       this.logger.error(
-        `Failed to resend verification email to ${user.email}: ${(emailError as Error).message}`,
+        `Failed to resend verification email to ${pending.email}: ${(emailError as Error).message}`,
         (emailError as Error).stack,
       );
     }
