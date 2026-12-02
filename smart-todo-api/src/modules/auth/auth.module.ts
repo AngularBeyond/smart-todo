@@ -7,6 +7,7 @@ import { AuthService } from './auth.service.js';
 import { JwtStrategy } from './strategies/jwt.strategy.js';
 import { VerificationTokenRepository } from './verification-token.repository.js';
 import { PasswordResetTokenRepository } from './password-reset-token.repository.js';
+import { PendingRegistrationRepository } from './pending-registration.repository.js';
 import { TwoFactorCodeRepository } from './two-factor-code.repository.js';
 import { TwoFactorService } from './two-factor.service.js';
 import { EmailModule } from '../email/email.module.js';
@@ -33,6 +34,7 @@ import { EmailModule } from '../email/email.module.js';
     JwtStrategy,
     VerificationTokenRepository,
     PasswordResetTokenRepository,
+    PendingRegistrationRepository,
     TwoFactorCodeRepository,
   ],
   exports: [
@@ -41,6 +43,7 @@ import { EmailModule } from '../email/email.module.js';
     JwtModule,
     VerificationTokenRepository,
     PasswordResetTokenRepository,
+    PendingRegistrationRepository,
     TwoFactorCodeRepository,
   ],
 })
