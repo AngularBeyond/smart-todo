@@ -16,7 +16,6 @@ import {
   LucideInfo,
   LucideBadgeInfo,
   LucideGripVertical,
-  LucideSparkles,
 } from '@lucide/angular';
 import { Dispatcher } from '@ngrx/signals/events';
 import {
@@ -49,8 +48,7 @@ import { HlmTooltip } from '@ui';
     LucideInfo,
     LucideBadgeInfo,
     LucideGripVertical,
-    LucideSparkles,
-    HlmButton,
+      HlmButton,
     HlmBadge,
     HlmInput,
     HlmSeparator,

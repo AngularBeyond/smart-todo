@@ -1,7 +1,6 @@
 import { Component, inject, OnDestroy, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
-  LucideSparkles,
   LucideMoon,
   LucideSun,
   LucideBot,
@@ -19,8 +18,7 @@ import { HlmSeparator } from '@spartan-ng/helm/separator';
   selector: 'app-header',
   imports: [
     RouterLink,
-    LucideSparkles,
-    LucideMoon,
+      LucideMoon,
     LucideSun,
     LucideBot,
     LucideMenu,

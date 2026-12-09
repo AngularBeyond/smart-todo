@@ -2,7 +2,6 @@ import { Component, inject } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import {
-  LucideSparkles,
   LucideCheck,
   LucideEye,
   LucideEyeOff,
@@ -20,8 +19,7 @@ import { LoginStore } from '../../store/login.store';
   imports: [
     RouterLink,
     ReactiveFormsModule,
-    LucideSparkles,
-    LucideCheck,
+      LucideCheck,
     LucideEye,
     LucideEyeOff,
     LucideArrowRight,

@@ -9,7 +9,6 @@ import {
   maxLength,
 } from '@angular/forms/signals';
 import {
-  LucideSparkles,
   LucideCheck,
   LucideEye,
   LucideEyeOff,
@@ -28,8 +27,7 @@ import { INITIAL_REGISTER_FEATURES } from '../../constants';
   imports: [
     RouterLink,
     FormField,
-    LucideSparkles,
-    LucideCheck,
+      LucideCheck,
     LucideEye,
     LucideEyeOff,
     LucideArrowRight,
