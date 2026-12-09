@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 439 391" role="img" aria-labelledby="title">
+  <title id="title">Smart Todo logo</title>
+  <defs>
+    <linearGradient id="brand-gradient" gradientUnits="userSpaceOnUse" x1="87" y1="284" x2="362" y2="67">
+      <stop offset="0" stop-color="#4B46E3"/>
+      <stop offset="0.26" stop-color="#465CDD"/>
+      <stop offset="0.55" stop-color="#1689DA"/>
+      <stop offset="0.76" stop-color="#009DD6"/>
+      <stop offset="1" stop-color="#00B9D0"/>
+    </linearGradient>
+  </defs>
+  <g fill="url(#brand-gradient)">
+    <path d="M235 156 C246 159 257 161 267 167 L172 261 C165 268 157 268 150 261 L106 217 C97 207 84 206 75 215 C66 224 66 237 75 247 L143 315 C153 325 166 325 176 316 L291 201 C293 212 297 222 305 230 L198 337 C177 357 145 357 124 337 L53 266 C34 247 35 215 54 195 C74 175 104 175 124 194 L161 232 Z"/>
+    <path fill-rule="evenodd" d="M325 39 C331 39 336 43 338 51 C345 85 367 107 401 114 C418 117 418 135 401 139 C367 147 345 169 338 201 C336 209 332 214 325 214 C318 214 314 209 312 201 C305 169 283 147 250 139 C233 135 233 117 250 114 C283 107 305 85 312 51 C314 43 318 39 325 39 Z M325 89 C317 105 305 117 288 126 C305 135 317 148 325 164 C333 148 345 135 363 126 C345 117 333 105 325 89 Z"/>
+  </g>
+</svg>
